@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2
+
+- Fix: Die Einrichtung brach mit "Event filter ... is not a callback" ab (Push-Modul). Der Filter ist jetzt ein Callback. Dadurch starten auch Entität und Seitenleisten-Panel "Sentinel" wieder.
+
 ## 0.6.1
 
 - Brand-Icon (`brand/icon.png`) für Home Assistant und HACS, die HACS-Prüfung läuft wieder vollständig.
