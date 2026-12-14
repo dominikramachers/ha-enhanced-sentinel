@@ -45,6 +45,12 @@ TYPES: dict[str, tuple[str, bool]] = {
 }
 
 
+@callback
+def _is_binary_sensor_event(data: dict[str, Any]) -> bool:
+    """Event-Filter (muss ein Callback sein): nur Änderungen von binary_sensor."""
+    return str(data.get("entity_id", "")).startswith("binary_sensor.")
+
+
 class SentinelNotifier:
     """Wandelt Ereignisse und Sensoränderungen in Meldungen um."""
 
@@ -66,7 +72,7 @@ class SentinelNotifier:
             self.hass.bus.async_listen(
                 EVENT_STATE_CHANGED,
                 self._on_state,
-                event_filter=lambda data: data.get("entity_id", "").startswith("binary_sensor."),
+                event_filter=_is_binary_sensor_event,
             )
         )
 
