@@ -1,0 +1,53 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release erstellen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version prüfen
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          MANIFEST=$(python3 -c "import json;print(json.load(open('custom_components/enhanced_sentinel/manifest.json'))['version'])")
+          echo "Tag: $TAG, Manifest: $MANIFEST"
+          if [ "$TAG" != "$MANIFEST" ]; then
+            echo "::error::Tag ($TAG) und manifest.json ($MANIFEST) passen nicht zusammen"
+            exit 1
+          fi
+
+      - name: Release-Notizen aus CHANGELOG
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          awk -v v="$TAG" '
+            $0 ~ "^## "v"$" {found=1; next}
+            found && /^## / {exit}
+            found {print}
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::error::Kein CHANGELOG-Eintrag für $TAG"
+            exit 1
+          fi
+          cat notes.md
+
+      - name: ZIP bauen
+        run: |
+          cd custom_components/enhanced_sentinel
+          zip -r ../../enhanced_sentinel.zip .
+
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" enhanced_sentinel.zip \
+            --title "Enhanced Sentinel $GITHUB_REF_NAME" \
+            --notes-file notes.md
