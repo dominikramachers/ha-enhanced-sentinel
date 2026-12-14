@@ -6,6 +6,7 @@
     "person",
     "device_tracker",
     "mobile_app",
+    "tts",
     "enhanced_notify"
   ],
   "codeowners": [
@@ -22,5 +23,5 @@
   "issue_tracker": "https://github.com/dominikramachers/ha-enhanced-sentinel/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

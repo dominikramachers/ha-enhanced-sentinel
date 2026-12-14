@@ -1,0 +1,26 @@
+set_sensor:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          domain: binary_sensor
+    role:
+      required: true
+      example: entry
+      selector:
+        select:
+          translation_key: role
+          options:
+            - entry
+            - instant
+            - notify
+            - ignore
+    delay:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: s
+          mode: box

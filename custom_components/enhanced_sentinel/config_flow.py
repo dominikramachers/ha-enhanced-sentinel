@@ -12,16 +12,20 @@ from homeassistant.helpers import selector
 from .const import (
     CONF_ADMIN_ONLY,
     CONF_ARM_GRACE,
+    CONF_AUTO_ARM,
     CONF_ENTRY_DELAY,
     CONF_EXIT_DELAY,
     CONF_OUTPUTS,
+    CONF_UNIFI_TRACKERS,
     CONF_USE_GPS,
     CONF_USE_UNIFI,
     DEFAULT_ADMIN_ONLY,
     DEFAULT_ARM_GRACE,
+    DEFAULT_AUTO_ARM,
     DEFAULT_ENTRY_DELAY,
     DEFAULT_EXIT_DELAY,
     DEFAULT_OUTPUTS,
+    DEFAULT_UNIFI_TRACKERS,
     DEFAULT_USE_GPS,
     DEFAULT_USE_UNIFI,
     DOMAIN,
@@ -48,6 +52,15 @@ def _schema(current: dict[str, Any]) -> vol.Schema:
             vol.Required(
                 CONF_USE_UNIFI, default=current.get(CONF_USE_UNIFI, DEFAULT_USE_UNIFI)
             ): selector.BooleanSelector(),
+            vol.Optional(
+                CONF_UNIFI_TRACKERS,
+                default=current.get(CONF_UNIFI_TRACKERS, DEFAULT_UNIFI_TRACKERS),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="device_tracker", multiple=True)
+            ),
+            vol.Required(
+                CONF_AUTO_ARM, default=current.get(CONF_AUTO_ARM, DEFAULT_AUTO_ARM)
+            ): selector.BooleanSelector(),
             vol.Required(
                 CONF_ARM_GRACE, default=d(CONF_ARM_GRACE, DEFAULT_ARM_GRACE)
             ): _duration(),
@@ -72,9 +85,11 @@ def _schema(current: dict[str, Any]) -> vol.Schema:
 
 
 def _validate(user_input: dict[str, Any]) -> dict[str, str]:
-    """Mindestens ein Tracker muss aktiv sein."""
+    """Mindestens ein Tracker muss aktiv sein; UniFi braucht Tracker-Entitäten."""
     if not user_input.get(CONF_USE_GPS) and not user_input.get(CONF_USE_UNIFI):
         return {"base": "no_tracker"}
+    if user_input.get(CONF_USE_UNIFI) and not user_input.get(CONF_UNIFI_TRACKERS):
+        return {"base": "no_unifi_trackers"}
     return {}
 
 

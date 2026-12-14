@@ -3,10 +3,12 @@
     "step": {
       "user": {
         "title": "Enhanced Sentinel",
-        "description": "Alarm system with contact sensors, presence and code entry. You can change these settings later.",
+        "description": "Alarm system with contact sensors, presence and code entry. You can change the settings later.",
         "data": {
           "use_gps": "Use GPS (phone location) for presence",
-          "use_unifi": "Use UniFi Wi-Fi tracker for presence",
+          "use_unifi": "Use UniFi Wi-Fi trackers for presence",
+          "unifi_trackers": "UniFi Wi-Fi trackers (phones)",
+          "auto_arm": "Arm automatically when everyone is away",
           "arm_grace": "Grace period after leaving before arming",
           "exit_delay": "Exit delay",
           "entry_delay": "Entry delay (default)",
@@ -15,13 +17,15 @@
         },
         "data_description": {
           "use_gps": "Away means all active trackers report away; one tracker at home counts as arrival.",
+          "unifi_trackers": "Only needed when UniFi Wi-Fi is enabled: the device_tracker entities of the phones.",
           "entry_delay": "Applies to entry sensors; can be overridden per sensor.",
-          "outputs": "Default: none. Display only, permissions are still handled by Warden."
+          "outputs": "Default: none. Speakers get an announcement (TTS), sirens are switched on."
         }
       }
     },
     "error": {
-      "no_tracker": "At least one tracker (GPS or UniFi Wi-Fi) must be enabled."
+      "no_tracker": "At least one tracker (GPS or UniFi Wi-Fi) must be active.",
+      "no_unifi_trackers": "Select at least one tracker for UniFi Wi-Fi."
     },
     "abort": {
       "single_instance_allowed": "Enhanced Sentinel is already set up."
@@ -30,10 +34,12 @@
   "options": {
     "step": {
       "init": {
-        "title": "Enhanced Sentinel: settings",
+        "title": "Enhanced Sentinel: Settings",
         "data": {
           "use_gps": "Use GPS (phone location) for presence",
-          "use_unifi": "Use UniFi Wi-Fi tracker for presence",
+          "use_unifi": "Use UniFi Wi-Fi trackers for presence",
+          "unifi_trackers": "UniFi Wi-Fi trackers (phones)",
+          "auto_arm": "Arm automatically when everyone is away",
           "arm_grace": "Grace period after leaving before arming",
           "exit_delay": "Exit delay",
           "entry_delay": "Entry delay (default)",
@@ -42,13 +48,45 @@
         },
         "data_description": {
           "use_gps": "Away means all active trackers report away; one tracker at home counts as arrival.",
+          "unifi_trackers": "Only needed when UniFi Wi-Fi is enabled: the device_tracker entities of the phones.",
           "entry_delay": "Applies to entry sensors; can be overridden per sensor.",
-          "outputs": "Default: none. Display only, permissions are still handled by Warden."
+          "outputs": "Default: none. Speakers get an announcement (TTS), sirens are switched on."
         }
       }
     },
     "error": {
-      "no_tracker": "At least one tracker (GPS or UniFi Wi-Fi) must be enabled."
+      "no_tracker": "At least one tracker (GPS or UniFi Wi-Fi) must be active.",
+      "no_unifi_trackers": "Select at least one tracker for UniFi Wi-Fi."
+    }
+  },
+  "selector": {
+    "role": {
+      "options": {
+        "entry": "Entry (with delay)",
+        "instant": "Instant (no delay)",
+        "notify": "Notify only",
+        "ignore": "Ignore"
+      }
+    }
+  },
+  "services": {
+    "set_sensor": {
+      "name": "Configure sensor",
+      "description": "Sets the role and an optional own entry delay for a contact sensor.",
+      "fields": {
+        "entity_id": {
+          "name": "Sensor",
+          "description": "The contact sensor (binary_sensor)."
+        },
+        "role": {
+          "name": "Role",
+          "description": "Entry, instant, notify only or ignore."
+        },
+        "delay": {
+          "name": "Entry delay",
+          "description": "Own delay in seconds (empty = default)."
+        }
+      }
     }
   }
 }

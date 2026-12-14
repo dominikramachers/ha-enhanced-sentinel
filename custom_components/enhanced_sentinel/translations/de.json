@@ -7,6 +7,8 @@
         "data": {
           "use_gps": "GPS (Handy-Standort) für Anwesenheit nutzen",
           "use_unifi": "UniFi-WLAN-Tracker für Anwesenheit nutzen",
+          "unifi_trackers": "UniFi-WLAN-Tracker (Handys)",
+          "auto_arm": "Automatisch scharf schalten, wenn alle abwesend sind",
           "arm_grace": "Karenzzeit bei Abwesenheit, bevor scharf geschaltet wird",
           "exit_delay": "Ausgangsverzögerung",
           "entry_delay": "Eingangsverzögerung (Standard)",
@@ -15,13 +17,15 @@
         },
         "data_description": {
           "use_gps": "Abwesend sind alle aktiven Tracker \"weg\"; ein Tracker \"zuhause\" genügt als Ankunft.",
+          "unifi_trackers": "Nur nötig, wenn UniFi-WLAN aktiv ist: die device_tracker-Entitäten der Handys.",
           "entry_delay": "Gilt für Eingangssensoren; pro Sensor überschreibbar.",
-          "outputs": "Standard: keine. Die Option betrifft nur die Anzeige, die Rechte regelt weiterhin Warden."
+          "outputs": "Standard: keine. Lautsprecher bekommen eine Ansage (TTS), Sirenen werden eingeschaltet."
         }
       }
     },
     "error": {
-      "no_tracker": "Mindestens ein Tracker (GPS oder UniFi-WLAN) muss aktiv sein."
+      "no_tracker": "Mindestens ein Tracker (GPS oder UniFi-WLAN) muss aktiv sein.",
+      "no_unifi_trackers": "Für UniFi-WLAN mindestens einen Tracker auswählen."
     },
     "abort": {
       "single_instance_allowed": "Enhanced Sentinel ist bereits eingerichtet."
@@ -34,6 +38,8 @@
         "data": {
           "use_gps": "GPS (Handy-Standort) für Anwesenheit nutzen",
           "use_unifi": "UniFi-WLAN-Tracker für Anwesenheit nutzen",
+          "unifi_trackers": "UniFi-WLAN-Tracker (Handys)",
+          "auto_arm": "Automatisch scharf schalten, wenn alle abwesend sind",
           "arm_grace": "Karenzzeit bei Abwesenheit, bevor scharf geschaltet wird",
           "exit_delay": "Ausgangsverzögerung",
           "entry_delay": "Eingangsverzögerung (Standard)",
@@ -42,13 +48,45 @@
         },
         "data_description": {
           "use_gps": "Abwesend sind alle aktiven Tracker \"weg\"; ein Tracker \"zuhause\" genügt als Ankunft.",
+          "unifi_trackers": "Nur nötig, wenn UniFi-WLAN aktiv ist: die device_tracker-Entitäten der Handys.",
           "entry_delay": "Gilt für Eingangssensoren; pro Sensor überschreibbar.",
-          "outputs": "Standard: keine. Die Option betrifft nur die Anzeige, die Rechte regelt weiterhin Warden."
+          "outputs": "Standard: keine. Lautsprecher bekommen eine Ansage (TTS), Sirenen werden eingeschaltet."
         }
       }
     },
     "error": {
-      "no_tracker": "Mindestens ein Tracker (GPS oder UniFi-WLAN) muss aktiv sein."
+      "no_tracker": "Mindestens ein Tracker (GPS oder UniFi-WLAN) muss aktiv sein.",
+      "no_unifi_trackers": "Für UniFi-WLAN mindestens einen Tracker auswählen."
+    }
+  },
+  "selector": {
+    "role": {
+      "options": {
+        "entry": "Eingang (mit Verzögerung)",
+        "instant": "Sofort (ohne Verzögerung)",
+        "notify": "Nur Meldung",
+        "ignore": "Ignorieren"
+      }
+    }
+  },
+  "services": {
+    "set_sensor": {
+      "name": "Sensor konfigurieren",
+      "description": "Legt Rolle und optional eine eigene Eingangsverzögerung für einen Kontaktsensor fest.",
+      "fields": {
+        "entity_id": {
+          "name": "Sensor",
+          "description": "Der Kontaktsensor (binary_sensor)."
+        },
+        "role": {
+          "name": "Rolle",
+          "description": "Eingang, Sofort, Nur Meldung oder Ignorieren."
+        },
+        "delay": {
+          "name": "Eingangsverzögerung",
+          "description": "Eigene Verzögerung in Sekunden (leer = Standard)."
+        }
+      }
     }
   }
 }
