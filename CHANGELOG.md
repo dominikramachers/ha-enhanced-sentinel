@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1
+
+- Brand-Icon (`brand/icon.png`) für Home Assistant und HACS, die HACS-Prüfung läuft wieder vollständig.
+- `SECURITY.md` mit Meldeweg für Sicherheitslücken und Hinweis zur Ablage der TOTP-Secrets.
+- Dependabot für GitHub Actions.
+- Release-Workflow: Tag, ZIP und Release-Notizen aus dem CHANGELOG werden per Knopfdruck erstellt (Actions, Release, Run workflow).
+- Keine Änderungen am Verhalten der Integration.
+
 ## 0.6.0
 
 - Konfig-Panel "Sentinel" in der Seitenleiste (nur Admins): Status und Anwesenheit, Sensoren mit Rolle und Eingangsverzögerung je Sensor (auch weitere `binary_sensor` hinzufügbar), Authenticator-Einträge je Person mit QR-Code (ohne externe Bibliothek), feste PIN (erzeugen, selbst setzen, deaktivieren), Protokoll.
