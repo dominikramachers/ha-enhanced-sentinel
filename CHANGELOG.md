@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3
+
+- Fix: Im Alarmzustand wurde der Statuspunkt im Popup zu einem breiten rosa Balken gedehnt (Klasse `t` kollidierte mit dem Textblock). Der Punkt bleibt jetzt rund und pulsiert leicht.
+- Push-Texte: keine doppelten Klammern mehr. Beispiele: "Entschärft von Dominik (iPhone 15) per Authenticator", "Scharf geschaltet · Automatisch, alle abwesend".
+
 ## 0.6.2
 
 - Fix: Die Einrichtung brach mit "Event filter ... is not a callback" ab (Push-Modul). Der Filter ist jetzt ein Callback. Dadurch starten auch Entität und Seitenleisten-Panel "Sentinel" wieder.
