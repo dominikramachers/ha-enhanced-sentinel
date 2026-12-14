@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Popup im Kiosk-Format: feste Größe S (480 × 540 px, wie Licht, Heizmodus und Hausthür im Kiosk), Radius 26, dunkler Scrim mit Blur, Kopf mit Titel und Untertitel, kleiner Schließen-Button, Inhalt mittig und scrollbar. Ziffernblock, Anzeige und Buttons sind kompakter und passen in die Fläche. Der Statuspunkt im Popup entfällt (die Karte behält ihn).
+- Fix: Im Alarmzustand wurde der Statuspunkt im Popup zu einem breiten rosa Balken gedehnt (Klasse `t` kollidierte mit dem Textblock). Im Alarm sind jetzt Titel und Rand der Karte rot.
+- Push-Texte: keine doppelten Klammern mehr. Beispiele: "Entschärft von Dominik (iPhone 15) per Authenticator", "Scharf geschaltet · Automatisch, alle abwesend".
+
 ## 0.6.2
 
 - Fix: Die Einrichtung brach mit "Event filter ... is not a callback" ab (Push-Modul). Der Filter ist jetzt ein Callback. Dadurch starten auch Entität und Seitenleisten-Panel "Sentinel" wieder.

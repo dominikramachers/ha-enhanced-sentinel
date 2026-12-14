@@ -2,6 +2,7 @@
  * Aufruf aus beliebigem Dashboard/Kiosk:  window.enhancedSentinel.openKeypad()
  * Farben per CSS-Variablen anpassbar (Standard = Kiosk-Design):
  * --es-bg --es-card --es-key --es-key-h --es-line --es-text --es-muted --es-accent --es-red --es-green
+ * Popup-Größe wie Kiosk-Größe S: 480 x 540 px.
  */
 (() => {
   if (window.enhancedSentinel) return;
@@ -18,12 +19,13 @@
   };
   const visibleFor = (hass, st) => !(st && st.attributes.admin_only && hass && hass.user && !hass.user.is_admin);
 
+  // Dritter Wert = Farbklasse des Statuspunkts (p = Warnung, al = Alarm)
   const LABEL = {
     disarmed: ["Alarmanlage unscharf", "Bereit zum Scharfschalten", ""],
     arming: ["Wird scharf geschaltet", "Ausgangsverzögerung läuft", "p"],
     armed_away: ["Alarmanlage entschärfen", "Scharf", ""],
     pending: ["Tür offen – Vorwarnung", "Eingangsverzögerung läuft", "p"],
-    triggered: ["ALARM ausgelöst", "Nur per Code entschärfbar", "t"],
+    triggered: ["ALARM ausgelöst", "Nur per Code entschärfbar", "al"],
   };
   const friendly = (hass, id) => (id && hass.states[id]?.attributes.friendly_name) || id || "";
   const describe = (hass, st) => {
@@ -42,39 +44,48 @@
   const CSS = `
 :host{all:initial}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-.wrap{--bg:var(--es-bg,rgba(0,0,0,.6));--card:var(--es-card,#131316);--key:var(--es-key,#1c1c21);--keyh:var(--es-key-h,#26262c);--line:var(--es-line,rgba(255,255,255,.08));--tx:var(--es-text,#f4f4f6);--mu:var(--es-muted,#8e8e98);--amb:var(--es-accent,#f5b942);--red:var(--es-red,#fb7185);--grn:var(--es-green,#4ade80);
- position:fixed;inset:0;z-index:2147483000;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx)}
-.sheet{width:min(480px,100%);max-height:100%;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px 20px 20px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.wrap{--bg:var(--es-bg,rgba(0,0,0,.66));--card:var(--es-card,#131316);--key:var(--es-key,#1b1b20);--keyh:var(--es-key-h,#26262c);--line:var(--es-line,rgba(255,255,255,.07));--tx:var(--es-text,#ececf0);--mu:var(--es-muted,#7c7c88);--amb:var(--es-accent,#f5b942);--red:var(--es-red,#fb7185);--grn:var(--es-green,#4ade80);
+ position:fixed;inset:0;z-index:2147483000;background:var(--bg);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px;font-family:Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;color:var(--tx)}
+.sheet{width:min(480px,94vw);height:min(540px,92vh);max-width:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:26px;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+.sheet.al{border-color:var(--red)}
 .hd{display:flex;align-items:center;gap:12px;margin-bottom:14px}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--grn);flex:none}
-.dot.p{background:var(--amb)}.dot.t{background:var(--red)}.dot.d{background:var(--mu)}
-.hd .t{flex:1;min-width:0}
+.sheet .hd{padding:18px 20px 8px;margin:0;flex:none}
+.dot{width:10px;height:10px;min-width:10px;border-radius:50%;background:var(--grn);flex:none}
+.dot.p{background:var(--amb)}.dot.d{background:var(--mu)}
+.dot.al{background:var(--red);animation:pulse 1.4s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(251,113,133,.55)}100%{box-shadow:0 0 0 10px rgba(251,113,133,0)}}
+.hd>.tt{flex:1;min-width:0}
 .hd h2{margin:0;font-size:18px;font-weight:700}
 .hd p{margin:2px 0 0;font-size:13px;font-weight:500;color:var(--mu)}
-.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--key);color:var(--tx);font-size:20px;cursor:pointer}
-.cd{display:none;text-align:center;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin-bottom:6px}
+.sheet .hd h2{font-weight:600}
+.sheet .hd p{font-size:12px;font-weight:400}
+.sheet.al .hd h2{color:var(--red)}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--key);color:var(--tx);font-size:20px;cursor:pointer;flex:none}
+.sheet .x{width:36px;height:36px;background:rgba(255,255,255,.07);color:#cfcfd8;font-size:15px}
+.bd{padding:10px 20px 20px;overflow:auto;min-height:0;flex:1;display:flex;flex-direction:column;justify-content:center}
+.cd{display:none;text-align:center;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin-bottom:8px}
 .cd b{display:block;font-size:46px;letter-spacing:0;color:var(--tx);line-height:1.1;margin-top:2px}
 .show-cd .cd{display:block}
-.disp{height:64px;border-radius:16px;background:rgba(0,0,0,.28);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:14px;transition:border-color .2s}
-.disp i{width:14px;height:14px;border-radius:50%;background:var(--tx);animation:pop .12s}
+.disp{height:52px;flex:none;border-radius:14px;background:var(--key);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:8px;transition:border-color .2s}
+.disp i{width:13px;height:13px;border-radius:50%;background:var(--tx);animation:pop .12s}
 .disp .ph{color:var(--mu);font-size:14px}
 .disp.err{border-color:var(--red);animation:sh .35s}
 @keyframes pop{from{transform:scale(.4)}to{transform:scale(1)}}
 @keyframes sh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
-.msg{min-height:18px;text-align:center;font-size:13px;color:var(--red);margin:-6px 0 8px}
-.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.pad button{height:72px;border-radius:18px;border:0;background:var(--key);color:var(--tx);font:600 30px system-ui;cursor:pointer;transition:background .1s,transform .08s;user-select:none;touch-action:manipulation}
+.msg{min-height:18px;text-align:center;font-size:13px;color:var(--red);margin:0 0 6px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:none}
+.pad button{height:58px;border-radius:16px;border:0;background:var(--key);color:var(--tx);font:600 26px Inter,Roboto,system-ui;cursor:pointer;transition:background .1s,transform .08s;user-select:none;touch-action:manipulation}
 .pad button:active{background:var(--keyh);transform:scale(.96)}
 .pad .fn{color:var(--mu);display:flex;align-items:center;justify-content:center}
-.pad .fn svg{width:32px;height:32px;pointer-events:none}
+.pad .fn svg{width:28px;height:28px;pointer-events:none}
 .pad .fn.hold{background:var(--keyh);color:var(--red)}
-.pad .go,.big{background:var(--amb);color:#1a1405;font-size:15px;font-weight:800}
+.pad .go,.big{background:var(--amb);color:#1a1204;font-size:15px;font-weight:600}
 .pad .go:disabled{opacity:.35}
-.big{width:100%;height:72px;border:0;border-radius:18px;cursor:pointer;font:800 17px system-ui;color:#1a1405}
-.ok{display:none;text-align:center;padding:40px 0}
-.ok svg{width:64px;height:64px}.ok p{margin:10px 0 0;font-size:18px;font-weight:700}
+.big{width:100%;height:56px;border:0;border-radius:14px;cursor:pointer;font:600 15px Inter,Roboto,system-ui;color:#1a1204}
+.ok{display:none;text-align:center;padding:20px 0}
+.ok svg{width:64px;height:64px}.ok p{margin:10px 0 0;font-size:18px;font-weight:600}
 .done .pad,.done .disp,.done .msg,.done .cd,.done .big{display:none}.done .ok{display:block}
-@media(max-height:640px){.pad button{height:56px;font-size:26px}}`;
+@media(max-height:600px){.pad button{height:46px;font-size:22px}.disp{height:44px}.cd b{font-size:36px}}`;
 
   const DEL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="M16 9.5l-5 5M11 9.5l5 5"/></svg>';
   const OK_SVG = '<svg viewBox="0 0 64 64" fill="none" stroke="#4ade80" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="28"/><path d="M20 33l8 8 17-18"/></svg>';
@@ -87,11 +98,13 @@
     const host = document.createElement("div");
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="sheet">
-      <div class="hd"><span class="dot"></span><div class="t"><h2></h2><p></p></div><button class="x" aria-label="Schließen">✕</button></div>
-      <div class="cd">Alarm in<b>0</b></div>
-      <div class="arm"><button class="big">Scharf schalten</button></div>
-      <div class="disp"></div><div class="msg"></div><div class="pad"></div>
-      <div class="ok">${OK_SVG}<p>Entschärft</p></div></div></div>`;
+      <div class="hd"><div class="tt"><h2></h2><p></p></div><button class="x" aria-label="Schließen">✕</button></div>
+      <div class="bd">
+        <div class="cd">Alarm in<b>0</b></div>
+        <div class="arm"><button class="big">Scharf schalten</button></div>
+        <div class="disp"></div><div class="msg"></div><div class="pad"></div>
+        <div class="ok">${OK_SVG}<p>Entschärft</p></div>
+      </div></div></div>`;
     const $ = (s) => root.querySelector(s);
     const sheet = $(".sheet"), disp = $(".disp"), msg = $(".msg"), pad = $(".pad"), armBox = $(".arm");
     let code = "", busy = false, held = false, hp = null, closing = false;
@@ -169,7 +182,7 @@
       if (!st) return;
       const d = describe(hass, st);
       $("h2").textContent = d.title; $(".hd p").textContent = d.sub;
-      $(".dot").className = "dot " + (st.state === "disarmed" ? "d" : d.cls);
+      sheet.classList.toggle("al", st.state === "triggered");
       const left = secondsLeft(st);
       sheet.classList.toggle("show-cd", left !== null);
       if (left !== null) $(".cd b").textContent = left;
@@ -204,7 +217,7 @@
         .c{--card:var(--es-card,#131316);--key:var(--es-key,#1c1c21);--line:var(--es-line,rgba(255,255,255,.08));--tx:var(--es-text,#f4f4f6);--mu:var(--es-muted,#8e8e98);--amb:var(--es-accent,#f5b942);--red:var(--es-red,#fb7185);--grn:var(--es-green,#4ade80);
           background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px 18px;color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer}
         .c .hd{margin-bottom:0}.c .big{height:48px;margin-top:14px;font-size:15px}
-        .c.t{border-color:var(--red)}</style><div class="c"><div class="hd"><span class="dot"></span><div class="t"><h2></h2><p></p></div></div><button class="big"></button></div>`;
+        .c.al{border-color:var(--red)}.c.al h2{color:var(--red)}</style><div class="c"><div class="hd"><span class="dot"></span><div class="tt"><h2></h2><p></p></div></div><button class="big"></button></div>`;
       const c = this.shadowRoot.querySelector(".c");
       c.onclick = (e) => { if (!e.target.closest("button")) openKeypad({ entity: this._config.entity }); };
       this.shadowRoot.querySelector(".big").onclick = async () => {
@@ -223,7 +236,7 @@
       root.querySelector("h2").textContent = this._config.name || d.title;
       root.querySelector(".hd p").textContent = left !== null ? `${d.sub} · ${left} s` : d.sub;
       root.querySelector(".dot").className = "dot " + (st.state === "disarmed" ? "d" : d.cls);
-      c.classList.toggle("t", st.state === "triggered");
+      c.classList.toggle("al", st.state === "triggered");
       root.querySelector(".big").textContent = st.state === "disarmed" ? "Scharf schalten" : "Entschärfen";
     }
   }
