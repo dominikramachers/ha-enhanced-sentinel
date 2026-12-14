@@ -24,3 +24,11 @@ set_sensor:
           max: 3600
           unit_of_measurement: s
           mode: box
+disarm:
+  fields:
+    code:
+      required: true
+      example: "123456"
+      selector:
+        text:
+          type: password

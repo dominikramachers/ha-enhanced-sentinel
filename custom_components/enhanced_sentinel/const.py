@@ -51,8 +51,17 @@ S_TRIGGERED = "triggered"
 TRIGGER_DURATION = 300   # Sekunden, danach Sirene/Ansage aus (Zustand bleibt triggered)
 TTS_REPEAT = 30          # Ansage alle x Sekunden wiederholen
 
+# Codes
+TOTP_DIGITS = 6
+TOTP_PERIOD = 30
+PIN_MIN_LEN = 4
+PIN_MAX_LEN = 8
+MAX_FAILURES = 5         # Fehlversuche bis zur Sperre
+LOCK_SECONDS = 300       # Dauer der Sperre
+
 # Ereignis auf dem HA-Bus (für Push in Etappe 4)
 EVENT_SENTINEL = "enhanced_sentinel_event"
 
 SERVICE_SET_SENSOR = "set_sensor"
+SERVICE_DISARM = "disarm"
 STORAGE_VERSION = 1

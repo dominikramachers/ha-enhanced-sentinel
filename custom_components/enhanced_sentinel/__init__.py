@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import voluptuous as vol
 
@@ -11,6 +12,8 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
+from . import websocket
+from .codes import CodeManager
 from .const import (
     CONF_ADMIN_ONLY,
     CONF_ARM_GRACE,
@@ -33,6 +36,7 @@ from .const import (
     DOMAIN,
     MAX_DELAY,
     ROLES,
+    SERVICE_DISARM,
     SERVICE_SET_SENSOR,
 )
 from .controller import SentinelController
@@ -42,6 +46,8 @@ _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.ALARM_CONTROL_PANEL]
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 SET_SENSOR_SCHEMA = vol.Schema(
     {
         vol.Required("entity_id"): cv.entity_id,
@@ -49,6 +55,8 @@ SET_SENSOR_SCHEMA = vol.Schema(
         vol.Optional("delay"): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_DELAY)),
     }
 )
+
+DISARM_SCHEMA = vol.Schema({vol.Required("code"): cv.string})
 
 
 def get_settings(entry: ConfigEntry) -> dict:
@@ -74,10 +82,18 @@ def _controller(hass: HomeAssistant) -> SentinelController:
     raise ServiceValidationError("Enhanced Sentinel ist nicht eingerichtet")
 
 
+async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
+    """Websocket-Befehle einmalig registrieren."""
+    websocket.async_register(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Integration einrichten."""
     settings = get_settings(entry)
-    controller = SentinelController(hass, settings)
+    codes = CodeManager(hass)
+    await codes.async_load()
+    controller = SentinelController(hass, settings, codes)
     await controller.async_start()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
         "settings": settings,
@@ -89,10 +105,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             call.data["entity_id"], call.data["role"], call.data.get("delay")
         )
 
+    async def _disarm(call: ServiceCall) -> None:
+        result = await _controller(hass).async_disarm_with_code(call.data["code"])
+        if not result["ok"]:
+            if result.get("locked"):
+                raise ServiceValidationError(f"Eingabe gesperrt, noch {result['locked']} s")
+            raise ServiceValidationError(f"Code falsch, noch {result['remaining']} Versuche")
+
     if not hass.services.has_service(DOMAIN, SERVICE_SET_SENSOR):
         hass.services.async_register(
             DOMAIN, SERVICE_SET_SENSOR, _set_sensor, schema=SET_SENSOR_SCHEMA
         )
+    if not hass.services.has_service(DOMAIN, SERVICE_DISARM):
+        hass.services.async_register(DOMAIN, SERVICE_DISARM, _disarm, schema=DISARM_SCHEMA)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
@@ -113,4 +138,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await data["controller"].async_stop()
         if not hass.data.get(DOMAIN):
             hass.services.async_remove(DOMAIN, SERVICE_SET_SENSOR)
+            hass.services.async_remove(DOMAIN, SERVICE_DISARM)
     return unloaded

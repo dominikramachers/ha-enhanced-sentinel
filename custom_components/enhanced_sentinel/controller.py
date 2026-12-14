@@ -2,6 +2,8 @@
 
 Zustände: disarmed -> arming -> armed_away -> pending -> triggered.
 Die Frist in pending läuft ab, auch wenn die Tür inzwischen wieder zu ist.
+Manuelles Entschärfen nur mit Code (TOTP/feste PIN); die Ankunft entschärft ohne Code,
+aber nicht in triggered.
 """
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .codes import CodeManager
 from .const import (
     CONF_ARM_GRACE,
     CONF_AUTO_ARM,
@@ -54,6 +57,8 @@ _LOGGER = logging.getLogger(__name__)
 
 _NO_INFO = (STATE_UNKNOWN, STATE_UNAVAILABLE)
 
+NO_CODE_HINT = "Zuerst einen Authenticator-Eintrag oder eine feste PIN einrichten"
+
 
 def _default_role(device_class: str | None) -> str:
     """Fenster lösen standardmäßig sofort aus, alles andere mit Verzögerung."""
@@ -63,9 +68,11 @@ def _default_role(device_class: str | None) -> str:
 class SentinelController:
     """Hält Zustand, Sensoren und Anwesenheit."""
 
-    def __init__(self, hass: HomeAssistant, settings: dict[str, Any]) -> None:
+    def __init__(self, hass: HomeAssistant, settings: dict[str, Any], codes: CodeManager) -> None:
         self.hass = hass
         self.settings = settings
+        self.codes = codes
+        self.codes.on_event = self._event
         self.state: str = S_DISARMED
         self.reason: str | None = None
         self.deadline: datetime | None = None        # arming / pending
@@ -116,6 +123,7 @@ class SentinelController:
             self._repeat_unsub()
             self._repeat_unsub = None
         await self._store.async_save(self._data())
+        await self.codes.async_save()
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -147,6 +155,11 @@ class SentinelController:
     def _notify(self) -> None:
         for update in list(self._listeners):
             update()
+
+    @callback
+    def notify_changed(self) -> None:
+        """Entität aktualisieren (z. B. nach Änderung der Codes)."""
+        self._notify()
 
     # ------------------------------------------------------------------ Timer
 
@@ -255,9 +268,20 @@ class SentinelController:
         self._save()
         self._notify()
 
+    def can_arm(self) -> tuple[bool, str | None]:
+        """Scharfschalten nur aus unscharf und wenn mindestens ein Code existiert."""
+        if self.state != S_DISARMED:
+            return False, "Die Anlage ist nicht unscharf"
+        if not self.codes.has_any():
+            return False, NO_CODE_HINT
+        return True, None
+
     @callback
     def async_arm_away(self, reason: str = "Manuell") -> bool:
-        if self.state != S_DISARMED:
+        ok, why = self.can_arm()
+        if not ok:
+            if self.state == S_DISARMED:
+                self._event("arm_blocked", f"Scharfschalten nicht möglich ({reason}): {why}")
             return False
         self._cancel("grace")
         self.grace_deadline = None
@@ -322,6 +346,7 @@ class SentinelController:
 
     @callback
     def async_disarm(self, reason: str = "Manuell", manual: bool = True, who: str | None = None) -> bool:
+        """Intern entschärfen (ohne Code-Prüfung). Von außen nur über async_disarm_with_code."""
         if self.state == S_DISARMED:
             return False
         for name in ("exit", "pending"):
@@ -335,6 +360,15 @@ class SentinelController:
         self._set_state(S_DISARMED, reason)
         self._event("disarmed", f"Unscharf ({reason})", who=who)
         return True
+
+    async def async_disarm_with_code(self, code: str | None) -> dict[str, Any]:
+        """Entschärfen mit TOTP oder fester PIN. Liefert das Prüfergebnis (ohne Geheimnisse)."""
+        if self.state == S_DISARMED:
+            return {"ok": True, "already": True, "remaining": 0, "locked": 0}
+        result = await self.codes.async_verify(code)
+        if result["ok"]:
+            self.async_disarm(f"Code: {result['who']} ({result['method']})", manual=True, who=result["who"])
+        return result
 
     # ------------------------------------------------------------------ Anwesenheit
 

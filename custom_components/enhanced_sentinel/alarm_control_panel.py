@@ -7,9 +7,11 @@ from homeassistant.components.alarm_control_panel import (
     AlarmControlPanelEntity,
     AlarmControlPanelEntityFeature,
     AlarmControlPanelState,
+    CodeFormat,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -46,8 +48,8 @@ class SentinelAlarmPanel(AlarmControlPanelEntity):
     _attr_name = None
     _attr_should_poll = False
     _attr_supported_features = AlarmControlPanelEntityFeature.ARM_AWAY
-    _attr_code_arm_required = False
-    _attr_code_format = None  # Etappe 3: Code-Prüfung
+    _attr_code_arm_required = False   # Scharfschalten braucht keinen Code
+    _attr_code_format = CodeFormat.NUMBER  # Entschärfen: Ziffernblock in HA-Karte/App
 
     def __init__(self, entry: ConfigEntry, controller: SentinelController) -> None:
         self._controller = controller
@@ -82,11 +84,23 @@ class SentinelAlarmPanel(AlarmControlPanelEntity):
             "bypassed": sorted(c.bypassed),
             "sensors": c.sensors,
             "presence": c.presence(),
+            "code_set": c.codes.has_any(),
+            "pin_enabled": c.codes.pin["enabled"],
+            "totp_entries": sum(1 for e in c.codes.totp.values() if e.get("confirmed")),
+            "locked_for": c.codes.locked_seconds(),
             "log": list(c.log)[-20:],
         }
 
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
+        ok, why = self._controller.can_arm()
+        if not ok:
+            raise ServiceValidationError(f"Scharfschalten nicht möglich: {why}")
         self._controller.async_arm_away("Manuell")
 
     async def async_alarm_disarm(self, code: str | None = None) -> None:
-        self._controller.async_disarm("Manuell", manual=True)
+        result = await self._controller.async_disarm_with_code(code)
+        if result["ok"]:
+            return
+        if result.get("locked"):
+            raise ServiceValidationError(f"Eingabe gesperrt, noch {result['locked']} s")
+        raise ServiceValidationError(f"Code falsch, noch {result['remaining']} Versuche")
