@@ -12,6 +12,7 @@
           "arm_grace": "Grace period after leaving before arming",
           "exit_delay": "Exit delay",
           "entry_delay": "Entry delay (default)",
+          "open_notify_delay": "Notify \"open while away\" after",
           "admin_only": "Show to admins only",
           "outputs": "Alarm output devices (speakers, sirens)"
         },
@@ -19,6 +20,7 @@
           "use_gps": "Away means all active trackers report away; one tracker at home counts as arrival.",
           "unifi_trackers": "Only needed when UniFi Wi-Fi is enabled: the device_tracker entities of the phones.",
           "entry_delay": "Applies to entry sensors; can be overridden per sensor.",
+          "open_notify_delay": "How long a door or window may stay open while everyone is away before a push is sent (0 = immediately).",
           "outputs": "Default: none. Speakers get an announcement (TTS), sirens are switched on."
         }
       }
@@ -43,6 +45,7 @@
           "arm_grace": "Grace period after leaving before arming",
           "exit_delay": "Exit delay",
           "entry_delay": "Entry delay (default)",
+          "open_notify_delay": "Notify \"open while away\" after",
           "admin_only": "Show to admins only",
           "outputs": "Alarm output devices (speakers, sirens)"
         },
@@ -50,6 +53,7 @@
           "use_gps": "Away means all active trackers report away; one tracker at home counts as arrival.",
           "unifi_trackers": "Only needed when UniFi Wi-Fi is enabled: the device_tracker entities of the phones.",
           "entry_delay": "Applies to entry sensors; can be overridden per sensor.",
+          "open_notify_delay": "How long a door or window may stay open while everyone is away before a push is sent (0 = immediately).",
           "outputs": "Default: none. Speakers get an announcement (TTS), sirens are switched on."
         }
       }

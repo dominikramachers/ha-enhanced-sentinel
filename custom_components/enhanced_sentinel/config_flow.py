@@ -15,6 +15,7 @@ from .const import (
     CONF_AUTO_ARM,
     CONF_ENTRY_DELAY,
     CONF_EXIT_DELAY,
+    CONF_OPEN_NOTIFY_DELAY,
     CONF_OUTPUTS,
     CONF_UNIFI_TRACKERS,
     CONF_USE_GPS,
@@ -24,6 +25,7 @@ from .const import (
     DEFAULT_AUTO_ARM,
     DEFAULT_ENTRY_DELAY,
     DEFAULT_EXIT_DELAY,
+    DEFAULT_OPEN_NOTIFY_DELAY,
     DEFAULT_OUTPUTS,
     DEFAULT_UNIFI_TRACKERS,
     DEFAULT_USE_GPS,
@@ -69,6 +71,10 @@ def _schema(current: dict[str, Any]) -> vol.Schema:
             ): _duration(),
             vol.Required(
                 CONF_ENTRY_DELAY, default=d(CONF_ENTRY_DELAY, DEFAULT_ENTRY_DELAY)
+            ): _duration(),
+            vol.Required(
+                CONF_OPEN_NOTIFY_DELAY,
+                default=d(CONF_OPEN_NOTIFY_DELAY, DEFAULT_OPEN_NOTIFY_DELAY),
             ): _duration(),
             vol.Required(
                 CONF_ADMIN_ONLY, default=current.get(CONF_ADMIN_ONLY, DEFAULT_ADMIN_ONLY)

@@ -20,6 +20,7 @@ from .const import (
     CONF_AUTO_ARM,
     CONF_ENTRY_DELAY,
     CONF_EXIT_DELAY,
+    CONF_OPEN_NOTIFY_DELAY,
     CONF_OUTPUTS,
     CONF_UNIFI_TRACKERS,
     CONF_USE_GPS,
@@ -29,6 +30,7 @@ from .const import (
     DEFAULT_AUTO_ARM,
     DEFAULT_ENTRY_DELAY,
     DEFAULT_EXIT_DELAY,
+    DEFAULT_OPEN_NOTIFY_DELAY,
     DEFAULT_OUTPUTS,
     DEFAULT_UNIFI_TRACKERS,
     DEFAULT_USE_GPS,
@@ -40,6 +42,7 @@ from .const import (
     SERVICE_SET_SENSOR,
 )
 from .controller import SentinelController
+from .notify import SentinelNotifier
 from .util import duration_to_seconds
 
 _LOGGER = logging.getLogger(__name__)
@@ -70,6 +73,9 @@ def get_settings(entry: ConfigEntry) -> dict:
         CONF_ARM_GRACE: duration_to_seconds(opts.get(CONF_ARM_GRACE), DEFAULT_ARM_GRACE),
         CONF_EXIT_DELAY: duration_to_seconds(opts.get(CONF_EXIT_DELAY), DEFAULT_EXIT_DELAY),
         CONF_ENTRY_DELAY: duration_to_seconds(opts.get(CONF_ENTRY_DELAY), DEFAULT_ENTRY_DELAY),
+        CONF_OPEN_NOTIFY_DELAY: duration_to_seconds(
+            opts.get(CONF_OPEN_NOTIFY_DELAY), DEFAULT_OPEN_NOTIFY_DELAY
+        ),
         CONF_ADMIN_ONLY: opts.get(CONF_ADMIN_ONLY, DEFAULT_ADMIN_ONLY),
         CONF_OUTPUTS: list(opts.get(CONF_OUTPUTS, DEFAULT_OUTPUTS)),
     }
@@ -95,9 +101,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await codes.async_load()
     controller = SentinelController(hass, settings, codes)
     await controller.async_start()
+    notifier = SentinelNotifier(hass, controller, settings)
+    notifier.async_start()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
         "settings": settings,
         "controller": controller,
+        "notifier": notifier,
     }
 
     async def _set_sensor(call: ServiceCall) -> None:
@@ -135,6 +144,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unloaded:
         data = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
         if data:
+            data["notifier"].async_stop()
             await data["controller"].async_stop()
         if not hass.data.get(DOMAIN):
             hass.services.async_remove(DOMAIN, SERVICE_SET_SENSOR)

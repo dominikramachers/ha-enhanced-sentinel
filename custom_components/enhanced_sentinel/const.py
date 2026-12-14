@@ -11,6 +11,7 @@ CONF_AUTO_ARM = "auto_arm"            # automatisch scharf bei Abwesenheit
 CONF_ARM_GRACE = "arm_grace"          # Karenzzeit bei Abwesenheit
 CONF_EXIT_DELAY = "exit_delay"        # Ausgangsverzögerung
 CONF_ENTRY_DELAY = "entry_delay"      # Eingangsverzögerung (Standard)
+CONF_OPEN_NOTIFY_DELAY = "open_notify_delay"  # Meldung "offen bei Abwesenheit" nach ...
 CONF_ADMIN_ONLY = "admin_only"
 CONF_OUTPUTS = "outputs"              # media_player / siren für Ton bei Alarm
 
@@ -22,6 +23,7 @@ DEFAULT_AUTO_ARM = True
 DEFAULT_ARM_GRACE = 300   # 5 Minuten
 DEFAULT_EXIT_DELAY = 60
 DEFAULT_ENTRY_DELAY = 60
+DEFAULT_OPEN_NOTIFY_DELAY = 600  # 10 Minuten
 DEFAULT_ADMIN_ONLY = False
 DEFAULT_OUTPUTS: list[str] = []
 
@@ -59,8 +61,14 @@ PIN_MAX_LEN = 8
 MAX_FAILURES = 5         # Fehlversuche bis zur Sperre
 LOCK_SECONDS = 300       # Dauer der Sperre
 
-# Ereignis auf dem HA-Bus (für Push in Etappe 4)
+# Ereignis auf dem HA-Bus
 EVENT_SENTINEL = "enhanced_sentinel_event"
+
+# Push über Enhanced Notify
+NOTIFY_DOMAIN = "enhanced_notify"
+NOTIFY_SERVICE = "send"
+NOTIFY_CATEGORY = "sicherheit"
+PROBLEM_DELAY = 900      # Sekunden "nicht erreichbar" bis zur Meldung
 
 SERVICE_SET_SENSOR = "set_sensor"
 SERVICE_DISARM = "disarm"

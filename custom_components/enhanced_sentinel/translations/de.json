@@ -12,6 +12,7 @@
           "arm_grace": "Karenzzeit bei Abwesenheit, bevor scharf geschaltet wird",
           "exit_delay": "Ausgangsverzögerung",
           "entry_delay": "Eingangsverzögerung (Standard)",
+          "open_notify_delay": "Meldung \"offen bei Abwesenheit\" nach",
           "admin_only": "Nur für Admins anzeigen",
           "outputs": "Ausgabegeräte bei Alarm (Lautsprecher, Sirenen)"
         },
@@ -19,6 +20,7 @@
           "use_gps": "Abwesend sind alle aktiven Tracker \"weg\"; ein Tracker \"zuhause\" genügt als Ankunft.",
           "unifi_trackers": "Nur nötig, wenn UniFi-WLAN aktiv ist: die device_tracker-Entitäten der Handys.",
           "entry_delay": "Gilt für Eingangssensoren; pro Sensor überschreibbar.",
+          "open_notify_delay": "So lange darf eine Tür oder ein Fenster bei Abwesenheit offen stehen, bevor eine Push-Meldung kommt (0 = sofort).",
           "outputs": "Standard: keine. Lautsprecher bekommen eine Ansage (TTS), Sirenen werden eingeschaltet."
         }
       }
@@ -43,6 +45,7 @@
           "arm_grace": "Karenzzeit bei Abwesenheit, bevor scharf geschaltet wird",
           "exit_delay": "Ausgangsverzögerung",
           "entry_delay": "Eingangsverzögerung (Standard)",
+          "open_notify_delay": "Meldung \"offen bei Abwesenheit\" nach",
           "admin_only": "Nur für Admins anzeigen",
           "outputs": "Ausgabegeräte bei Alarm (Lautsprecher, Sirenen)"
         },
@@ -50,6 +53,7 @@
           "use_gps": "Abwesend sind alle aktiven Tracker \"weg\"; ein Tracker \"zuhause\" genügt als Ankunft.",
           "unifi_trackers": "Nur nötig, wenn UniFi-WLAN aktiv ist: die device_tracker-Entitäten der Handys.",
           "entry_delay": "Gilt für Eingangssensoren; pro Sensor überschreibbar.",
+          "open_notify_delay": "So lange darf eine Tür oder ein Fenster bei Abwesenheit offen stehen, bevor eine Push-Meldung kommt (0 = sofort).",
           "outputs": "Standard: keine. Lautsprecher bekommen eine Ansage (TTS), Sirenen werden eingeschaltet."
         }
       }

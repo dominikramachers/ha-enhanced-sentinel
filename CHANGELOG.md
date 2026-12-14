@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.3.0 (in Arbeit)
+## 0.4.0 (in Arbeit)
+
+- Push über Enhanced Notify, Kategorie "Sicherheit" (Typen: Alarm ausgelöst, Alarm-Vorwarnung, Code-Eingabe gesperrt, Offen bei Abwesenheit, Sensor-Problem, scharf, unscharf). Wer welchen Push bekommt, stellst du in Enhanced Notify je Typ ein. Dafür braucht Enhanced Notify die Kategorie "Sicherheit" (siehe dessen Zweig `kategorie-sicherheit`); ohne sie landen die Typen in "System" ohne Empfänger.
+- "Offen bei Abwesenheit": neue Option, wie lange eine Tür oder ein Fenster offen stehen darf, bevor die Meldung kommt (Standard 10 min, 0 = sofort).
+- Sensor-Probleme: Sensor 15 Minuten nicht erreichbar oder Manipulationskontakt (Tamper) des Geräts. Batteriemeldungen kommen bewusst nur über Zabbix.
+- Meldungen ohne Tag, damit jeder Alarm neu erscheint.
+
+## 0.3.0
 
 - Codes: TOTP nach RFC 6238 (6 Stellen, 30 s), mehrere Authenticator-Einträge je Person, jeder mit eigenem Secret. Neue Einträge gelten erst, wenn ein gültiger Code bestätigt wurde. Jeder Code ist nur einmal verwendbar.
 - Feste PIN (4 bis 8 Ziffern), standardmäßig aus; selbst setzen oder erzeugen (nur einmal sichtbar), nur als PBKDF2-Hash gespeichert.
