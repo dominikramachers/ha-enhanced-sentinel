@@ -16,6 +16,8 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
+    CONF_ADMIN_ONLY,
+    DEFAULT_ADMIN_ONLY,
     DOMAIN,
     S_ARMED,
     S_ARMING,
@@ -53,6 +55,7 @@ class SentinelAlarmPanel(AlarmControlPanelEntity):
 
     def __init__(self, entry: ConfigEntry, controller: SentinelController) -> None:
         self._controller = controller
+        self._admin_only = bool(entry.options.get(CONF_ADMIN_ONLY, DEFAULT_ADMIN_ONLY))
         self._attr_unique_id = f"{entry.entry_id}_alarm"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
@@ -88,6 +91,7 @@ class SentinelAlarmPanel(AlarmControlPanelEntity):
             "pin_enabled": c.codes.pin["enabled"],
             "totp_entries": sum(1 for e in c.codes.totp.values() if e.get("confirmed")),
             "locked_for": c.codes.locked_seconds(),
+            "admin_only": self._admin_only,
             "log": list(c.log)[-20:],
         }
 

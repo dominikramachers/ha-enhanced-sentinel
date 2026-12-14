@@ -1,31 +1,33 @@
 # Changelog
 
-## 0.4.0 (in Arbeit)
+## 0.5.0 (in Arbeit)
 
-- Push über Enhanced Notify, Kategorie "Sicherheit" (Typen: Alarm ausgelöst, Alarm-Vorwarnung, Code-Eingabe gesperrt, Offen bei Abwesenheit, Sensor-Problem, scharf, unscharf). Wer welchen Push bekommt, stellst du in Enhanced Notify je Typ ein. Dafür braucht Enhanced Notify die Kategorie "Sicherheit" (siehe dessen Zweig `kategorie-sicherheit`); ohne sie landen die Typen in "System" ohne Empfänger.
-- "Offen bei Abwesenheit": neue Option, wie lange eine Tür oder ein Fenster offen stehen darf, bevor die Meldung kommt (Standard 10 min, 0 = sofort).
-- Sensor-Probleme: Sensor 15 Minuten nicht erreichbar oder Manipulationskontakt (Tamper) des Geräts. Batteriemeldungen kommen bewusst nur über Zabbix.
+- Frontend-Modul `enhanced-sentinel.js`, wird von der Integration automatisch in Home Assistant geladen (keine Ressource nötig).
+- Code-Popup im Kiosk-Design: Ziffernblock 4 bis 8 Stellen, Punkte statt Ziffern, Rücktaste mit langem Druck (alles löschen), Senden-Taste, Tastatureingabe, Countdown bei Vorwarnung, Hinweis bei Alarm. Es öffnet sich bei Vorwarnung und Alarm von selbst (einmal je Zustand).
+- Aufruf aus jedem Dashboard oder Kiosk: `window.enhancedSentinel.openKeypad()`. Farben lassen sich über CSS-Variablen `--es-*` anpassen.
+- Karte `custom:enhanced-sentinel-card` (Status, Scharf schalten / Entschärfen).
+- Option "Nur für Admins anzeigen" blendet Popup und Karte für Nicht-Admins aus (Attribut `admin_only`).
+
+## 0.4.0
+
+- Push über Enhanced Notify, Kategorie "Sicherheit" (Typen: Alarm ausgelöst, Alarm-Vorwarnung, Code-Eingabe gesperrt, Offen bei Abwesenheit, Sensor-Problem, scharf, unscharf). Wer welchen Push bekommt, stellst du in Enhanced Notify je Typ ein.
+- "Offen bei Abwesenheit": neue Option (Standard 10 min, 0 = sofort).
+- Sensor-Probleme: Sensor 15 Minuten nicht erreichbar oder Manipulationskontakt (Tamper). Batteriemeldungen kommen bewusst nur über Zabbix.
 - Meldungen ohne Tag, damit jeder Alarm neu erscheint.
 
 ## 0.3.0
 
-- Codes: TOTP nach RFC 6238 (6 Stellen, 30 s), mehrere Authenticator-Einträge je Person, jeder mit eigenem Secret. Neue Einträge gelten erst, wenn ein gültiger Code bestätigt wurde. Jeder Code ist nur einmal verwendbar.
-- Feste PIN (4 bis 8 Ziffern), standardmäßig aus; selbst setzen oder erzeugen (nur einmal sichtbar), nur als PBKDF2-Hash gespeichert.
-- Sperre: nach 5 Fehlversuchen 5 min gesperrt; Ereignisse `code_failed`, `code_locked`, `code_added`, `code_removed`.
-- Entschärfen von Hand nur mit Code (Entität mit Ziffernblock, Dienst `enhanced_sentinel.disarm`, Websocket). Ankunft entschärft weiter ohne Code, nicht in triggered.
-- Scharfschalten (auch automatisch) erst, wenn mindestens ein Authenticator-Eintrag oder die feste PIN existiert (Ereignis `arm_blocked`).
-- Websocket-API für Popup und Konfig-Panel: `enhanced_sentinel/disarm`, `arm`, `codes`, `totp_create`, `totp_confirm`, `totp_delete`, `pin_set`, `pin_disable` (Verwaltung nur Admins).
+- Codes: TOTP nach RFC 6238 (6 Stellen, 30 s), mehrere Authenticator-Einträge je Person. Neue Einträge gelten erst nach Bestätigung. Jeder Code ist nur einmal verwendbar.
+- Feste PIN (4 bis 8 Ziffern), standardmäßig aus, nur als PBKDF2-Hash gespeichert.
+- Sperre nach 5 Fehlversuchen für 5 min.
+- Entschärfen von Hand nur mit Code; Ankunft entschärft ohne Code, nicht in triggered.
+- Scharfschalten erst, wenn ein Code existiert.
+- Websocket-API für Popup und Konfig-Panel.
 
 ## 0.2.0
 
-- Zustandsautomat: disarmed, arming, armed_away, pending, triggered (Frist in pending läuft auch bei geschlossener Tür ab).
-- `alarm_control_panel`-Entität "Enhanced Sentinel" mit Attributen (Frist, offene Sensoren, Anwesenheit, Protokoll).
-- Automatische Sensorerkennung (door, window, opening, garage_door) mit Rollen Eingang, Sofort, Nur Meldung, Ignorieren; Dienst `enhanced_sentinel.set_sensor`.
-- Anwesenheit über GPS (Personen mit Handy) und/oder UniFi-Tracker; Karenzzeit, automatisch scharf, Ankunft entschärft in arming/armed/pending.
-- Ausgabe bei Alarm: Sirenen ein, Ansage (TTS) auf gewählten Lautsprechern.
-- Ereignis `enhanced_sentinel_event` auf dem HA-Bus (Grundlage für Push in Etappe 4).
+- Zustandsautomat, `alarm_control_panel`-Entität, automatische Sensorerkennung mit Rollen, Anwesenheit über GPS und/oder UniFi, Ausgabe bei Alarm, Ereignis `enhanced_sentinel_event`.
 
 ## 0.1.0
 
 - Grundgerüst: HACS-Struktur, Manifest, Config Flow und Optionen.
-- Einstellungen: GPS/UniFi-Tracker, Karenzzeit, Ausgangs- und Eingangsverzögerung, "Nur für Admins anzeigen", Ausgabegeräte.
