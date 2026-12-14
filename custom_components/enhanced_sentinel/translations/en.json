@@ -1,0 +1,54 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Enhanced Sentinel",
+        "description": "Alarm system with contact sensors, presence and code entry. You can change these settings later.",
+        "data": {
+          "use_gps": "Use GPS (phone location) for presence",
+          "use_unifi": "Use UniFi Wi-Fi tracker for presence",
+          "arm_grace": "Grace period after leaving before arming",
+          "exit_delay": "Exit delay",
+          "entry_delay": "Entry delay (default)",
+          "admin_only": "Show to admins only",
+          "outputs": "Alarm output devices (speakers, sirens)"
+        },
+        "data_description": {
+          "use_gps": "Away means all active trackers report away; one tracker at home counts as arrival.",
+          "entry_delay": "Applies to entry sensors; can be overridden per sensor.",
+          "outputs": "Default: none. Display only, permissions are still handled by Warden."
+        }
+      }
+    },
+    "error": {
+      "no_tracker": "At least one tracker (GPS or UniFi Wi-Fi) must be enabled."
+    },
+    "abort": {
+      "single_instance_allowed": "Enhanced Sentinel is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Enhanced Sentinel: settings",
+        "data": {
+          "use_gps": "Use GPS (phone location) for presence",
+          "use_unifi": "Use UniFi Wi-Fi tracker for presence",
+          "arm_grace": "Grace period after leaving before arming",
+          "exit_delay": "Exit delay",
+          "entry_delay": "Entry delay (default)",
+          "admin_only": "Show to admins only",
+          "outputs": "Alarm output devices (speakers, sirens)"
+        },
+        "data_description": {
+          "use_gps": "Away means all active trackers report away; one tracker at home counts as arrival.",
+          "entry_delay": "Applies to entry sensors; can be overridden per sensor.",
+          "outputs": "Default: none. Display only, permissions are still handled by Warden."
+        }
+      }
+    },
+    "error": {
+      "no_tracker": "At least one tracker (GPS or UniFi Wi-Fi) must be enabled."
+    }
+  }
+}

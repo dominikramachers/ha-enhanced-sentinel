@@ -1,0 +1,54 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Enhanced Sentinel",
+        "description": "Alarmanlage mit Kontaktsensoren, Anwesenheit und Code-Eingabe. Die Einstellungen kannst du später ändern.",
+        "data": {
+          "use_gps": "GPS (Handy-Standort) für Anwesenheit nutzen",
+          "use_unifi": "UniFi-WLAN-Tracker für Anwesenheit nutzen",
+          "arm_grace": "Karenzzeit bei Abwesenheit, bevor scharf geschaltet wird",
+          "exit_delay": "Ausgangsverzögerung",
+          "entry_delay": "Eingangsverzögerung (Standard)",
+          "admin_only": "Nur für Admins anzeigen",
+          "outputs": "Ausgabegeräte bei Alarm (Lautsprecher, Sirenen)"
+        },
+        "data_description": {
+          "use_gps": "Abwesend sind alle aktiven Tracker \"weg\"; ein Tracker \"zuhause\" genügt als Ankunft.",
+          "entry_delay": "Gilt für Eingangssensoren; pro Sensor überschreibbar.",
+          "outputs": "Standard: keine. Die Option betrifft nur die Anzeige, die Rechte regelt weiterhin Warden."
+        }
+      }
+    },
+    "error": {
+      "no_tracker": "Mindestens ein Tracker (GPS oder UniFi-WLAN) muss aktiv sein."
+    },
+    "abort": {
+      "single_instance_allowed": "Enhanced Sentinel ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Enhanced Sentinel: Einstellungen",
+        "data": {
+          "use_gps": "GPS (Handy-Standort) für Anwesenheit nutzen",
+          "use_unifi": "UniFi-WLAN-Tracker für Anwesenheit nutzen",
+          "arm_grace": "Karenzzeit bei Abwesenheit, bevor scharf geschaltet wird",
+          "exit_delay": "Ausgangsverzögerung",
+          "entry_delay": "Eingangsverzögerung (Standard)",
+          "admin_only": "Nur für Admins anzeigen",
+          "outputs": "Ausgabegeräte bei Alarm (Lautsprecher, Sirenen)"
+        },
+        "data_description": {
+          "use_gps": "Abwesend sind alle aktiven Tracker \"weg\"; ein Tracker \"zuhause\" genügt als Ankunft.",
+          "entry_delay": "Gilt für Eingangssensoren; pro Sensor überschreibbar.",
+          "outputs": "Standard: keine. Die Option betrifft nur die Anzeige, die Rechte regelt weiterhin Warden."
+        }
+      }
+    },
+    "error": {
+      "no_tracker": "Mindestens ein Tracker (GPS oder UniFi-WLAN) muss aktiv sein."
+    }
+  }
+}

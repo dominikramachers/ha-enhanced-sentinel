@@ -1,0 +1,26 @@
+{
+  "domain": "enhanced_sentinel",
+  "name": "Enhanced Sentinel",
+  "after_dependencies": [
+    "frontend",
+    "person",
+    "device_tracker",
+    "mobile_app",
+    "enhanced_notify"
+  ],
+  "codeowners": [
+    "@dominikramachers"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/dominikramachers/ha-enhanced-sentinel",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/dominikramachers/ha-enhanced-sentinel/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}
