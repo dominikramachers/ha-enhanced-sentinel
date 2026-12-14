@@ -42,6 +42,7 @@ from .const import (
     SERVICE_SET_SENSOR,
 )
 from .controller import SentinelController
+from .frontend import async_register_frontend
 from .notify import SentinelNotifier
 from .util import duration_to_seconds
 
@@ -83,14 +84,15 @@ def get_settings(entry: ConfigEntry) -> dict:
 
 def _controller(hass: HomeAssistant) -> SentinelController:
     for data in hass.data.get(DOMAIN, {}).values():
-        if "controller" in data:
+        if isinstance(data, dict) and "controller" in data:
             return data["controller"]
     raise ServiceValidationError("Enhanced Sentinel ist nicht eingerichtet")
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
-    """Websocket-Befehle einmalig registrieren."""
+    """Websocket-Befehle und Frontend-Modul einmalig registrieren."""
     websocket.async_register(hass)
+    await async_register_frontend(hass)
     return True
 
 
@@ -146,7 +148,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if data:
             data["notifier"].async_stop()
             await data["controller"].async_stop()
-        if not hass.data.get(DOMAIN):
+        if not any(isinstance(v, dict) for v in hass.data.get(DOMAIN, {}).values()):
             hass.services.async_remove(DOMAIN, SERVICE_SET_SENSOR)
             hass.services.async_remove(DOMAIN, SERVICE_DISARM)
     return unloaded

@@ -19,7 +19,7 @@ from .controller import SentinelController
 
 def _controller(hass: HomeAssistant) -> SentinelController | None:
     for data in hass.data.get(DOMAIN, {}).values():
-        if "controller" in data:
+        if isinstance(data, dict) and "controller" in data:
             return data["controller"]
     return None
 
