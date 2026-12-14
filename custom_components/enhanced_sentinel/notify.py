@@ -8,6 +8,7 @@ bewusst nicht von hier, sondern über Zabbix.
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime
 from typing import Any
 
@@ -43,6 +44,39 @@ TYPES: dict[str, tuple[str, bool]] = {
     "alarm_scharf": ("Alarmanlage scharf", False),
     "alarm_unscharf": ("Alarmanlage unscharf", False),
 }
+
+_METHODS = {"totp": "Authenticator", "pin": "PIN"}
+_REASON_RE = re.compile(r"^(?:Scharf|Unscharf) \((.*)\)$")
+_TAIL_RE = re.compile(r"^(.*?) \(([^()]*)\)$")
+
+
+def _reason(text: str) -> str:
+    """Grund aus dem Protokolltext holen: "Unscharf (Manuell)" -> "Manuell"."""
+    m = _REASON_RE.match(text.strip())
+    return m.group(1) if m else text.strip()
+
+
+def _arm_message(text: str) -> str:
+    """"Scharf (Automatisch (alle abwesend))" -> "Scharf geschaltet · Automatisch, alle abwesend"."""
+    reason = _reason(text)
+    m = _TAIL_RE.match(reason)
+    if m:
+        reason = f"{m.group(1)}, {m.group(2)}"
+    return f"Scharf geschaltet · {reason}" if reason else "Scharf geschaltet"
+
+
+def _disarm_message(text: str) -> str:
+    """"Unscharf (Code: Dominik (iPhone 15) (totp))" -> "Entschärft von Dominik (iPhone 15) per Authenticator"."""
+    reason = _reason(text)
+    if reason.startswith("Code: "):
+        who = reason[len("Code: "):]
+        m = _TAIL_RE.match(who)
+        if m and m.group(2) in _METHODS:
+            return f"Entschärft von {m.group(1)} per {_METHODS[m.group(2)]}"
+        return f"Entschärft von {who}"
+    if reason.startswith("Ankunft: "):
+        return f"Entschärft durch Ankunft von {reason[len('Ankunft: '):]}"
+    return f"Entschärft · {reason}" if reason else "Entschärft"
 
 
 @callback
@@ -152,9 +186,9 @@ class SentinelNotifier:
                 f"{name} wurde geöffnet.{when} Code eingeben oder nach Hause kommen.",
             )
         elif etype == "armed":
-            self._send("alarm_scharf", "Alarmanlage scharf", text)
+            self._send("alarm_scharf", "Alarmanlage scharf", _arm_message(text))
         elif etype == "disarmed":
-            self._send("alarm_unscharf", "Alarmanlage unscharf", text)
+            self._send("alarm_unscharf", "Alarmanlage unscharf", _disarm_message(text))
         elif etype == "code_locked":
             self._send("alarm_code_gesperrt", "Code-Eingabe gesperrt", text)
         elif etype == "grace":
