@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.5.0 (in Arbeit)
+## 0.6.0
+
+- Konfig-Panel "Sentinel" in der Seitenleiste (nur Admins): Status und Anwesenheit, Sensoren mit Rolle und Eingangsverzögerung je Sensor (auch weitere `binary_sensor` hinzufügbar), Authenticator-Einträge je Person mit QR-Code (ohne externe Bibliothek), feste PIN (erzeugen, selbst setzen, deaktivieren), Protokoll.
+- Neue Websocket-Befehle für Admins: `overview` und `set_sensor`.
+- Kiosk-Anschluss: Die Alarm-Karte im Kiosk zeigt den Zustand der Anlage und öffnet beim Tippen das Code-Popup (`window.enhancedSentinel.openKeypad()`).
+
+## 0.5.0
 
 - Frontend-Modul `enhanced-sentinel.js`, wird von der Integration automatisch in Home Assistant geladen (keine Ressource nötig).
 - Code-Popup im Kiosk-Design: Ziffernblock 4 bis 8 Stellen, Punkte statt Ziffern, Rücktaste mit langem Druck (alles löschen), Senden-Taste, Tastatureingabe, Countdown bei Vorwarnung, Hinweis bei Alarm. Es öffnet sich bei Vorwarnung und Alarm von selbst (einmal je Zustand).

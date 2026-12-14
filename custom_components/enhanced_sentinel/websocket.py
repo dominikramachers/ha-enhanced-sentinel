@@ -1,8 +1,8 @@
 """Websocket-API von Enhanced Sentinel (für Popup, Karte und Konfig-Panel).
 
 Entschärfen und Scharfschalten darf jeder angemeldete Nutzer (der Code schützt),
-die Verwaltung der Codes nur Admins. Einträge werden über "entry_id" angesprochen
-("id" ist die Nachrichten-ID von Home Assistant).
+die Verwaltung der Codes und Sensoren nur Admins. Einträge werden über "entry_id"
+angesprochen ("id" ist die Nachrichten-ID von Home Assistant).
 """
 from __future__ import annotations
 
@@ -12,8 +12,17 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 
-from .const import DOMAIN
+from .const import (
+    CONF_ARM_GRACE,
+    CONF_AUTO_ARM,
+    CONF_ENTRY_DELAY,
+    CONF_EXIT_DELAY,
+    DOMAIN,
+    MAX_DELAY,
+    ROLES,
+)
 from .controller import SentinelController
 
 
@@ -29,6 +38,11 @@ def _need(hass: HomeAssistant, connection: Any, msg: dict) -> SentinelController
     if ctrl is None:
         connection.send_error(msg["id"], "not_loaded", "Enhanced Sentinel ist nicht eingerichtet")
     return ctrl
+
+
+def _friendly(hass: HomeAssistant, entity_id: str) -> str:
+    st = hass.states.get(entity_id)
+    return (st.attributes.get("friendly_name") if st else None) or entity_id
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/disarm", vol.Required("code"): str})
@@ -50,6 +64,70 @@ async def ws_arm(hass: HomeAssistant, connection: Any, msg: dict) -> None:
     connection.send_result(msg["id"], {"ok": ok, "error": why})
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/overview"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_overview(hass: HomeAssistant, connection: Any, msg: dict) -> None:
+    """Zustand, Anwesenheit, Sensoren und Protokoll für das Konfig-Panel."""
+    if (ctrl := _need(hass, connection, msg)) is None:
+        return
+    sensors = []
+    for eid, cfg in ctrl.sensors.items():
+        st = hass.states.get(eid)
+        sensors.append(
+            {
+                "entity_id": eid,
+                "name": _friendly(hass, eid),
+                "role": cfg["role"],
+                "delay": cfg.get("delay"),
+                "state": st.state if st else "unavailable",
+            }
+        )
+    sensors.sort(key=lambda s: s["name"].lower())
+    candidates = [
+        {"entity_id": st.entity_id, "name": _friendly(hass, st.entity_id)}
+        for st in hass.states.async_all("binary_sensor")
+        if st.entity_id not in ctrl.sensors
+    ]
+    candidates.sort(key=lambda s: s["name"].lower())
+    presence = ctrl.presence()
+    connection.send_result(
+        msg["id"],
+        {
+            "state": ctrl.state,
+            "presence": {
+                key: [_friendly(hass, e) for e in presence[key]] for key in ("home", "away", "unknown")
+            },
+            "sensors": sensors,
+            "candidates": candidates[:500],
+            "log": list(ctrl.log)[-100:][::-1],
+            "settings": {
+                "entry_delay": ctrl.settings[CONF_ENTRY_DELAY],
+                "exit_delay": ctrl.settings[CONF_EXIT_DELAY],
+                "arm_grace": ctrl.settings[CONF_ARM_GRACE],
+                "auto_arm": ctrl.settings[CONF_AUTO_ARM],
+            },
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/set_sensor",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Required("role"): vol.In(ROLES),
+        vol.Optional("delay"): vol.Any(None, vol.All(int, vol.Range(min=0, max=MAX_DELAY))),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_sensor(hass: HomeAssistant, connection: Any, msg: dict) -> None:
+    if (ctrl := _need(hass, connection, msg)) is None:
+        return
+    ctrl.set_sensor(msg["entity_id"], msg["role"], msg.get("delay"))
+    connection.send_result(msg["id"], {"ok": True})
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/codes"})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -58,8 +136,7 @@ async def ws_codes(hass: HomeAssistant, connection: Any, msg: dict) -> None:
         return
     persons = []
     for pid in ctrl.tracked_persons():
-        st = hass.states.get(pid)
-        persons.append({"entity_id": pid, "name": (st.attributes.get("friendly_name") if st else None) or pid})
+        persons.append({"entity_id": pid, "name": _friendly(hass, pid)})
     connection.send_result(msg["id"], {**ctrl.codes.info(), "persons": persons})
 
 
@@ -130,6 +207,8 @@ def async_register(hass: HomeAssistant) -> None:
     for handler in (
         ws_disarm,
         ws_arm,
+        ws_overview,
+        ws_set_sensor,
         ws_codes,
         ws_totp_create,
         ws_totp_confirm,

@@ -1,23 +1,55 @@
-"""Frontend-Modul (Popup und Karte) ausliefern und in Home Assistant laden."""
+"""Frontend-Module (Popup/Karte und Konfig-Panel) ausliefern und in Home Assistant laden."""
 from __future__ import annotations
 
 from pathlib import Path
 
+from homeassistant.components import frontend, panel_custom
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
 
-FRONTEND_VERSION = "0.5.0"
+FRONTEND_VERSION = "0.6.0"
 JS_URL = f"/{DOMAIN}_static/enhanced-sentinel.js"
+PANEL_JS_URL = f"/{DOMAIN}_static/enhanced-sentinel-panel.js"
+PANEL_PATH = "enhanced-sentinel"
 
 
 async def async_register_frontend(hass: HomeAssistant) -> None:
-    """Statische Datei freigeben und bei jedem Frontend automatisch laden."""
+    """Statische Dateien freigeben und das Popup-Modul bei jedem Frontend automatisch laden."""
     if hass.data.setdefault(DOMAIN, {}).get("_frontend"):
         return
-    path = Path(__file__).parent / "frontend" / "enhanced-sentinel.js"
-    await hass.http.async_register_static_paths([StaticPathConfig(JS_URL, str(path), False)])
+    base = Path(__file__).parent / "frontend"
+    await hass.http.async_register_static_paths(
+        [
+            StaticPathConfig(JS_URL, str(base / "enhanced-sentinel.js"), False),
+            StaticPathConfig(PANEL_JS_URL, str(base / "enhanced-sentinel-panel.js"), False),
+        ]
+    )
     add_extra_js_url(hass, f"{JS_URL}?v={FRONTEND_VERSION}")
     hass.data[DOMAIN]["_frontend"] = True
+
+
+async def async_register_panel(hass: HomeAssistant) -> None:
+    """Konfig-Panel in der Seitenleiste (nur Admins)."""
+    store = hass.data.setdefault(DOMAIN, {})
+    if store.get("_panel"):
+        return
+    await panel_custom.async_register_panel(
+        hass,
+        webcomponent_name="enhanced-sentinel-panel",
+        frontend_url_path=PANEL_PATH,
+        module_url=f"{PANEL_JS_URL}?v={FRONTEND_VERSION}",
+        sidebar_title="Sentinel",
+        sidebar_icon="mdi:shield-home",
+        require_admin=True,
+        config={},
+    )
+    store["_panel"] = True
+
+
+def async_unregister_panel(hass: HomeAssistant) -> None:
+    """Panel entfernen, wenn die Integration entladen wird."""
+    if hass.data.get(DOMAIN, {}).pop("_panel", None):
+        frontend.async_remove_panel(hass, PANEL_PATH)

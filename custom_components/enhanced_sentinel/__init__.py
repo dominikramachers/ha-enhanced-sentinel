@@ -42,7 +42,7 @@ from .const import (
     SERVICE_SET_SENSOR,
 )
 from .controller import SentinelController
-from .frontend import async_register_frontend
+from .frontend import async_register_frontend, async_register_panel, async_unregister_panel
 from .notify import SentinelNotifier
 from .util import duration_to_seconds
 
@@ -130,6 +130,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not hass.services.has_service(DOMAIN, SERVICE_DISARM):
         hass.services.async_register(DOMAIN, SERVICE_DISARM, _disarm, schema=DISARM_SCHEMA)
 
+    await async_register_panel(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
@@ -151,4 +152,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if not any(isinstance(v, dict) for v in hass.data.get(DOMAIN, {}).values()):
             hass.services.async_remove(DOMAIN, SERVICE_SET_SENSOR)
             hass.services.async_remove(DOMAIN, SERVICE_DISARM)
+            async_unregister_panel(hass)
     return unloaded
