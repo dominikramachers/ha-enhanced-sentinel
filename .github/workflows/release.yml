@@ -1,9 +1,12 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "Als Pre-release markieren"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -15,26 +18,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Version prüfen
+      - name: Version aus manifest.json lesen
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          MANIFEST=$(python3 -c "import json;print(json.load(open('custom_components/enhanced_sentinel/manifest.json'))['version'])")
-          echo "Tag: $TAG, Manifest: $MANIFEST"
-          if [ "$TAG" != "$MANIFEST" ]; then
-            echo "::error::Tag ($TAG) und manifest.json ($MANIFEST) passen nicht zusammen"
-            exit 1
-          fi
+          VERSION=$(python3 -c "import json;print(json.load(open('custom_components/enhanced_sentinel/manifest.json'))['version'])")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Version: $VERSION"
 
       - name: Release-Notizen aus CHANGELOG
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          awk -v v="$TAG" '
+          awk -v v="$VERSION" '
             $0 ~ "^## "v"$" {found=1; next}
             found && /^## / {exit}
             found {print}
           ' CHANGELOG.md > notes.md
           if [ ! -s notes.md ]; then
-            echo "::error::Kein CHANGELOG-Eintrag für $TAG"
+            echo "::error::Kein CHANGELOG-Eintrag für $VERSION"
             exit 1
           fi
           cat notes.md
@@ -44,10 +42,20 @@ jobs:
           cd custom_components/enhanced_sentinel
           zip -r ../../enhanced_sentinel.zip .
 
-      - name: Release veröffentlichen
+      - name: Release erstellen oder aktualisieren
         env:
           GH_TOKEN: ${{ github.token }}
+          PRE: ${{ inputs.prerelease }}
         run: |
-          gh release create "$GITHUB_REF_NAME" enhanced_sentinel.zip \
-            --title "Enhanced Sentinel $GITHUB_REF_NAME" \
-            --notes-file notes.md
+          TAG="v$VERSION"
+          FLAG=""
+          if [ "$PRE" = "true" ]; then FLAG="--prerelease"; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" enhanced_sentinel.zip --clobber
+            gh release edit "$TAG" --notes-file notes.md $FLAG
+          else
+            gh release create "$TAG" enhanced_sentinel.zip \
+              --target "$GITHUB_SHA" \
+              --title "Enhanced Sentinel $TAG" \
+              --notes-file notes.md $FLAG
+          fi
