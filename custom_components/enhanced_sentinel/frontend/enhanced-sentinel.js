@@ -18,12 +18,13 @@
   };
   const visibleFor = (hass, st) => !(st && st.attributes.admin_only && hass && hass.user && !hass.user.is_admin);
 
+  // Dritter Wert = Farbklasse des Statuspunkts (p = Warnung, al = Alarm)
   const LABEL = {
     disarmed: ["Alarmanlage unscharf", "Bereit zum Scharfschalten", ""],
     arming: ["Wird scharf geschaltet", "Ausgangsverzögerung läuft", "p"],
     armed_away: ["Alarmanlage entschärfen", "Scharf", ""],
     pending: ["Tür offen – Vorwarnung", "Eingangsverzögerung läuft", "p"],
-    triggered: ["ALARM ausgelöst", "Nur per Code entschärfbar", "t"],
+    triggered: ["ALARM ausgelöst", "Nur per Code entschärfbar", "al"],
   };
   const friendly = (hass, id) => (id && hass.states[id]?.attributes.friendly_name) || id || "";
   const describe = (hass, st) => {
@@ -46,12 +47,15 @@
  position:fixed;inset:0;z-index:2147483000;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx)}
 .sheet{width:min(480px,100%);max-height:100%;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px 20px 20px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 .hd{display:flex;align-items:center;gap:12px;margin-bottom:14px}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--grn);flex:none}
-.dot.p{background:var(--amb)}.dot.t{background:var(--red)}.dot.d{background:var(--mu)}
-.hd .t{flex:1;min-width:0}
+.dot{width:10px;height:10px;min-width:10px;border-radius:50%;background:var(--grn);flex:none}
+.dot.p{background:var(--amb)}.dot.d{background:var(--mu)}
+.dot.al{background:var(--red);animation:pulse 1.4s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(251,113,133,.55)}100%{box-shadow:0 0 0 10px rgba(251,113,133,0)}}
+.hd>.tt{flex:1;min-width:0}
 .hd h2{margin:0;font-size:18px;font-weight:700}
+.sheet.al h2{color:var(--red)}
 .hd p{margin:2px 0 0;font-size:13px;font-weight:500;color:var(--mu)}
-.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--key);color:var(--tx);font-size:20px;cursor:pointer}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--key);color:var(--tx);font-size:20px;cursor:pointer;flex:none}
 .cd{display:none;text-align:center;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin-bottom:6px}
 .cd b{display:block;font-size:46px;letter-spacing:0;color:var(--tx);line-height:1.1;margin-top:2px}
 .show-cd .cd{display:block}
@@ -87,7 +91,7 @@
     const host = document.createElement("div");
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="sheet">
-      <div class="hd"><span class="dot"></span><div class="t"><h2></h2><p></p></div><button class="x" aria-label="Schließen">✕</button></div>
+      <div class="hd"><span class="dot"></span><div class="tt"><h2></h2><p></p></div><button class="x" aria-label="Schließen">✕</button></div>
       <div class="cd">Alarm in<b>0</b></div>
       <div class="arm"><button class="big">Scharf schalten</button></div>
       <div class="disp"></div><div class="msg"></div><div class="pad"></div>
@@ -170,6 +174,7 @@
       const d = describe(hass, st);
       $("h2").textContent = d.title; $(".hd p").textContent = d.sub;
       $(".dot").className = "dot " + (st.state === "disarmed" ? "d" : d.cls);
+      sheet.classList.toggle("al", st.state === "triggered");
       const left = secondsLeft(st);
       sheet.classList.toggle("show-cd", left !== null);
       if (left !== null) $(".cd b").textContent = left;
@@ -204,7 +209,7 @@
         .c{--card:var(--es-card,#131316);--key:var(--es-key,#1c1c21);--line:var(--es-line,rgba(255,255,255,.08));--tx:var(--es-text,#f4f4f6);--mu:var(--es-muted,#8e8e98);--amb:var(--es-accent,#f5b942);--red:var(--es-red,#fb7185);--grn:var(--es-green,#4ade80);
           background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px 18px;color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer}
         .c .hd{margin-bottom:0}.c .big{height:48px;margin-top:14px;font-size:15px}
-        .c.t{border-color:var(--red)}</style><div class="c"><div class="hd"><span class="dot"></span><div class="t"><h2></h2><p></p></div></div><button class="big"></button></div>`;
+        .c.al{border-color:var(--red)}.c.al h2{color:var(--red)}</style><div class="c"><div class="hd"><span class="dot"></span><div class="tt"><h2></h2><p></p></div></div><button class="big"></button></div>`;
       const c = this.shadowRoot.querySelector(".c");
       c.onclick = (e) => { if (!e.target.closest("button")) openKeypad({ entity: this._config.entity }); };
       this.shadowRoot.querySelector(".big").onclick = async () => {
@@ -223,7 +228,7 @@
       root.querySelector("h2").textContent = this._config.name || d.title;
       root.querySelector(".hd p").textContent = left !== null ? `${d.sub} · ${left} s` : d.sub;
       root.querySelector(".dot").className = "dot " + (st.state === "disarmed" ? "d" : d.cls);
-      c.classList.toggle("t", st.state === "triggered");
+      c.classList.toggle("al", st.state === "triggered");
       root.querySelector(".big").textContent = st.state === "disarmed" ? "Scharf schalten" : "Entschärfen";
     }
   }
