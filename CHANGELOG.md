@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Neue Option "Personen mit Zugriff auf das Sentinel-Panel" (`panel_persons`): Das Panel "Sentinel" ist weiter nur für Admins, solange die Liste leer ist (Standard). Sind Personen gewählt, sperrt Home Assistant das Panel nicht mehr für Nicht-Admins, und die Verwaltungsbefehle (`overview`, `set_sensor`, `codes`, `totp_*`, `pin_*`) akzeptieren Admins und diese Personen. Alle anderen Nicht-Admins bekommen weiter "unauthorized". Wer das Panel in der Seitenleiste sieht, lässt sich zusätzlich z. B. über die Panel-Liste einer Warden-Gruppe steuern.
+
 ## 0.7.0
 
 - Popup: Scharf schalten und Entschärfen sind jetzt ein runder, animierter Button (Schild-Symbol, Ø 148 px). Im Ruhezustand atmet der Kreis leicht und zwei Ringe wandern nach außen, beim Darüberfahren wird der Glow stärker, beim Tippen läuft eine Welle und das Symbol hüpft. Bei "Bewegung reduzieren" im System entfallen die Dauer-Animationen.
