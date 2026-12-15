@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.1
 
 - Push "Offen bei Abwesenheit": eine gesammelte Meldung statt einer je Sensor. Der Titel nennt die Art, zum Beispiel "Fenster noch geöffnet" oder "Einige Fenster & Türen sind noch geöffnet" (ab zwei offenen Sensoren). Der Text nennt die Räume: "Fenster im Schlafzimmer ist noch geöffnet." oder "Schlafzimmer, Bad und Küche.". Geht später noch etwas auf, kommt eine neue Gesamtmeldung; beim Schließen gibt es keine Meldung.
 - Protokoll: Jedes Öffnen und Schließen eines überwachten Sensors steht mit Raum im Protokoll, zum Beispiel "Sensor Wohnungstür (Flur) wurde geöffnet" und "... wurde geschlossen". Neues Ereignis `sensor_close`; `sensor_open` und `sensor_close` tragen jetzt `kind` und `area`.
