@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Popup: Scharf schalten und Entschärfen sind jetzt ein runder, animierter Button (Schild-Symbol, Ø 148 px). Im Ruhezustand atmet der Kreis leicht und zwei Ringe wandern nach außen, beim Darüberfahren wird der Glow stärker, beim Tippen läuft eine Welle und das Symbol hüpft. Bei "Bewegung reduzieren" im System entfallen die Dauer-Animationen.
+- Im Zustand scharf zeigt das Popup zuerst den roten Kreis "Entschärfen"; erst nach dem Tippen öffnet sich die Code-Eingabe. Bei Vorwarnung und Alarm erscheint die Code-Eingabe weiter sofort.
+- Fehler beim Scharfschalten stehen jetzt unter dem Kreis (vorher blieben sie unsichtbar).
+- Der Titel im Zustand scharf lautet "Alarmanlage scharf" (vorher "Alarmanlage entschärfen").
+
 ## 0.6.4
 
 - Fix: Popup und Panel blieben nach einem Update im Browser-Cache hängen (der Cache-Parameter stand fest auf 0.6.0). Er folgt jetzt der Version aus `manifest.json`, neue Fassungen werden ab dem nächsten Release nach HA-Neustart und Neuladen der Seite geholt.

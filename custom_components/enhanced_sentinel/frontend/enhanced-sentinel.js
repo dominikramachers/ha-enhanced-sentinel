@@ -23,7 +23,7 @@
   const LABEL = {
     disarmed: ["Alarmanlage unscharf", "Bereit zum Scharfschalten", ""],
     arming: ["Wird scharf geschaltet", "Ausgangsverzögerung läuft", "p"],
-    armed_away: ["Alarmanlage entschärfen", "Scharf", ""],
+    armed_away: ["Alarmanlage scharf", "Überwacht · Code zum Entschärfen", ""],
     pending: ["Tür offen – Vorwarnung", "Eingangsverzögerung läuft", "p"],
     triggered: ["ALARM ausgelöst", "Nur per Code entschärfbar", "al"],
   };
@@ -63,6 +63,7 @@
 .x{width:44px;height:44px;border-radius:50%;border:0;background:var(--key);color:var(--tx);font-size:20px;cursor:pointer;flex:none}
 .sheet .x{width:36px;height:36px;background:rgba(255,255,255,.07);color:#cfcfd8;font-size:15px}
 .bd{padding:10px 20px 20px;overflow:auto;min-height:0;flex:1;display:flex;flex-direction:column;justify-content:center}
+.sheet.btnmode .bd{overflow:hidden}
 .cd{display:none;text-align:center;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin-bottom:8px}
 .cd b{display:block;font-size:46px;letter-spacing:0;color:var(--tx);line-height:1.1;margin-top:2px}
 .show-cd .cd{display:block}
@@ -85,10 +86,35 @@
 .ok{display:none;text-align:center;padding:20px 0}
 .ok svg{width:64px;height:64px}.ok p{margin:10px 0 0;font-size:18px;font-weight:600}
 .done .pad,.done .disp,.done .msg,.done .cd,.done .big{display:none}.done .ok{display:block}
-@media(max-height:600px){.pad button{height:46px;font-size:22px}.disp{height:44px}.cd b{font-size:36px}}`;
+.done .arm{display:none!important}
+/* Runder Button (Scharf schalten / Entschärfen) */
+.arm{text-align:center}
+.cw{position:relative;width:148px;height:148px;margin:20px auto 0;--c:245,185,66}
+.cw.danger{--c:251,113,133}
+.cw::before,.cw::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(var(--c),.5);animation:ring 3s ease-out infinite;pointer-events:none}
+.cw::after{animation-delay:1.5s}
+@keyframes ring{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.6);opacity:0}}
+.rb{position:relative;overflow:hidden;width:148px;height:148px;border-radius:50%;border:0;cursor:pointer;font-family:inherit;font-size:14px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+ background:rgb(var(--c));color:#161208;box-shadow:0 0 0 10px rgba(var(--c),.12),0 0 0 22px rgba(var(--c),.06),0 10px 30px rgba(var(--c),.25);
+ transition:transform .18s cubic-bezier(.3,1.4,.5,1),box-shadow .25s,filter .2s;animation:breathe 3s ease-in-out infinite}
+.danger .rb{color:#fff}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+.rb:hover{filter:brightness(1.08);box-shadow:0 0 0 12px rgba(var(--c),.16),0 0 0 26px rgba(var(--c),.07),0 12px 36px rgba(var(--c),.35)}
+.rb:active{animation:none;transform:scale(.93)}
+.rb svg{width:44px;height:44px;transition:transform .3s}
+.rb:hover svg{transform:translateY(-2px) scale(1.06)}
+.rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.45);transform:scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(4);opacity:0}}
+.rb.fire svg{animation:pop2 .5s ease}
+@keyframes pop2{0%{transform:scale(1)}40%{transform:scale(1.25) rotate(-8deg)}100%{transform:scale(1)}}
+.hint{font-size:12px;color:var(--mu);text-align:center;margin-top:56px;min-height:16px}
+.hint.err{color:var(--red)}
+@media (prefers-reduced-motion:reduce){.rb,.cw::before,.cw::after{animation:none}}
+@media(max-height:600px){.pad button{height:46px;font-size:22px}.disp{height:44px}.cd b{font-size:36px}.hint{margin-top:36px}}`;
 
   const DEL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="M16 9.5l-5 5M11 9.5l5 5"/></svg>';
   const OK_SVG = '<svg viewBox="0 0 64 64" fill="none" stroke="#4ade80" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="28"/><path d="M20 33l8 8 17-18"/></svg>';
+  const SHIELD_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.3 8-8 9-4.7-1-8-4.5-8-9V6z"/><circle cx="12" cy="11" r="1.6" fill="currentColor"/><path d="M12 12.6v2.4"/></svg>';
 
   let popup = null, dismissed = {}, entityId = null;
 
@@ -101,13 +127,13 @@
       <div class="hd"><div class="tt"><h2></h2><p></p></div><button class="x" aria-label="Schließen">✕</button></div>
       <div class="bd">
         <div class="cd">Alarm in<b>0</b></div>
-        <div class="arm"><button class="big">Scharf schalten</button></div>
+        <div class="arm"></div>
         <div class="disp"></div><div class="msg"></div><div class="pad"></div>
         <div class="ok">${OK_SVG}<p>Entschärft</p></div>
       </div></div></div>`;
     const $ = (s) => root.querySelector(s);
     const sheet = $(".sheet"), disp = $(".disp"), msg = $(".msg"), pad = $(".pad"), armBox = $(".arm");
-    let code = "", busy = false, held = false, hp = null, closing = false;
+    let code = "", busy = false, held = false, hp = null, closing = false, showPad = false, curMode = null;
 
     ["1","2","3","4","5","6","7","8","9","del","0","go"].forEach((k) => {
       const b = document.createElement("button");
@@ -160,6 +186,7 @@
     };
     const onKey = (e) => {
       if (busy || sheet.classList.contains("done")) return;
+      if (curMode !== "pad") { if (e.key === "Escape") close(true); return; }
       if (/^\d$/.test(e.key) && code.length < MAX) { code += e.key; renderCode(); e.preventDefault(); }
       else if (e.key === "Backspace") { code = code.slice(0, -1); renderCode(); e.preventDefault(); }
       else if (e.key === "Enter") { send(); e.preventDefault(); }
@@ -169,12 +196,34 @@
     $(".x").onclick = () => close(true);
     $(".wrap").addEventListener("pointerdown", (e) => { if (e.target.classList.contains("wrap")) close(true); });
 
-    armBox.querySelector("button").onclick = async () => {
-      msg.textContent = "";
-      try {
-        const r = await getHass().callWS({ type: "enhanced_sentinel/arm" });
-        if (!r.ok) msg.textContent = "Scharfschalten nicht möglich: " + (r.error || "unbekannt");
-      } catch (e) { msg.textContent = "Fehler: " + (e.message || "keine Verbindung"); }
+    // Runder Button: Scharf schalten (Zustand unscharf) bzw. Entschärfen (scharf, öffnet danach die Code-Eingabe)
+    const buildButton = (danger) => {
+      armBox.innerHTML = `<div class="cw${danger ? " danger" : ""}"><button class="rb">${SHIELD_SVG}<span>${danger ? "Entschärfen" : "Scharf schalten"}</span></button></div>
+        <div class="hint">${danger ? "Code-Eingabe öffnet sich" : "Startet die Ausgangsverzögerung"}</div>`;
+      const g = armBox.querySelector(".rb"), hint = armBox.querySelector(".hint");
+      g.addEventListener("click", async (e) => {
+        const q = g.getBoundingClientRect(), d = document.createElement("span");
+        d.className = "rip";
+        d.style.cssText = `width:60px;height:60px;left:${e.clientX - q.left - 30}px;top:${e.clientY - q.top - 30}px`;
+        g.appendChild(d); setTimeout(() => d.remove(), 650);
+        g.classList.remove("fire"); void g.offsetWidth; g.classList.add("fire");
+        if (danger) { setTimeout(() => { showPad = true; update(); }, 280); return; }
+        hint.classList.remove("err");
+        try {
+          const r = await getHass().callWS({ type: "enhanced_sentinel/arm" });
+          if (!r.ok) { hint.textContent = "Scharfschalten nicht möglich: " + (r.error || "unbekannt"); hint.classList.add("err"); }
+        } catch (err) { hint.textContent = "Fehler: " + (err.message || "keine Verbindung"); hint.classList.add("err"); }
+      });
+    };
+    const setMode = (mode) => {
+      if (mode === curMode) return;
+      curMode = mode;
+      const btn = mode !== "pad";
+      sheet.classList.toggle("btnmode", btn);
+      armBox.style.display = btn ? "" : "none";
+      [disp, msg, pad].forEach((n) => (n.style.display = btn ? "none" : ""));
+      if (btn) buildButton(mode === "disarm");
+      else armBox.innerHTML = "";
     };
 
     const update = () => {
@@ -186,9 +235,8 @@
       const left = secondsLeft(st);
       sheet.classList.toggle("show-cd", left !== null);
       if (left !== null) $(".cd b").textContent = left;
-      const dis = st.state === "disarmed";
-      armBox.style.display = dis ? "block" : "none";
-      [disp, msg, pad].forEach((n) => (n.style.display = dis ? "none" : ""));
+      if (st.state !== "armed_away") showPad = false;
+      setMode(st.state === "disarmed" ? "arm" : (st.state === "armed_away" && !showPad) ? "disarm" : "pad");
     };
     const tick = setInterval(update, 500);
     document.body.appendChild(host);
