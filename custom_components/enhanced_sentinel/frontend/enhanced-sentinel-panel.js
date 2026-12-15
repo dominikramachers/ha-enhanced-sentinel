@@ -1,5 +1,5 @@
 /* Enhanced Sentinel: Konfig-Panel (Seitenleiste, nur Admins). Wird von der Integration geladen.
- * Sensoren und Rollen, Authenticator-Einträge mit QR-Code, feste PIN, Protokoll.
+ * Türen und Fenster mit Zeitleiste, Sensoren und Rollen, Authenticator-Einträge mit QR-Code, feste PIN, Protokoll.
  * Zeiten und Tracker stellst du in den Integrationseinstellungen ein.
  */
 (() => {
@@ -153,7 +153,9 @@
   const E = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const STATE = { disarmed: ["Unscharf", "m"], arming: ["Wird scharf geschaltet", "a"], armed_away: ["Scharf", "g"], pending: ["Vorwarnung", "a"], triggered: ["ALARM ausgelöst", "r"] };
   const ROLES = [["entry", "Eingang (mit Verzögerung)"], ["instant", "Sofort"], ["notify", "Nur Meldung"], ["ignore", "Ignorieren"]];
-  const LOGCOL = { triggered: "r", code_locked: "r", pending: "a", code_failed: "a", arm_blocked: "a", arming: "a", armed: "g", disarmed: "g", code_added: "g" };
+  const LOGCOL = { triggered: "r", code_locked: "r", pending: "a", code_failed: "a", arm_blocked: "a", arming: "a", armed: "g", disarmed: "g", code_added: "g", sensor_open: "a" };
+  const RANGES = [[6, "Letzte 6 Stunden"], [24, "Letzte 24 Stunden"], [168, "Letzte 7 Tage"], [720, "Letzte 30 Tage"]];
+  const KIND = { window: "Fenster", door: "Tür", garage_door: "Garagentor", opening: "Öffnung" };
   const fmtTime = (t) => { try { return new Date(t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch (e) { return t; } };
   const secText = (s) => (s % 60 === 0 && s >= 60 ? `${s / 60} min` : `${s} s`);
 
@@ -206,13 +208,23 @@ select{appearance:none;-webkit-appearance:none;padding-right:44px;background-ima
 .lg .tm{flex:none;width:118px;font-size:12px;color:var(--secondary-text-color,#8e8e98)}
 .lg .tx{flex:1}
 .lg.r .tx{color:#fb7185;font-weight:600}.lg.a .tx{color:#f5b942}.lg.g .tx{color:#4ade80}
+.tlh{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.tlr{display:grid;grid-template-columns:minmax(110px,180px) 1fr;gap:14px;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.07)}
+.tlr.first{border-top:0}
+.tlr .n{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tla{font-size:12px;color:var(--secondary-text-color,#8e8e98);margin-top:2px}
+.trk{position:relative;height:16px;border-radius:8px;background:rgba(255,255,255,.07);overflow:hidden}
+.seg{position:absolute;top:0;bottom:0;background:#f5b942;border-radius:8px;min-width:4px}
+.ax{display:grid;grid-template-columns:minmax(110px,180px) 1fr;gap:14px;margin-top:4px}
+.axl{display:flex;justify-content:space-between;font-size:11px;color:var(--secondary-text-color,#8e8e98)}
+@media (max-width:560px){.tlr,.ax{grid-template-columns:1fr;gap:6px}.ax>:first-child{display:none}}
 `;
 
   class EnhancedSentinelPanel extends HTMLElement {
     constructor() {
       super();
       this._root = this.attachShadow({ mode: "open" });
-      this._d = null; this._c = null; this._setup = null; this._msg = ""; this._pinShown = null; this._err = null;
+      this._d = null; this._c = null; this._h = null; this._hours = 24; this._setup = null; this._msg = ""; this._pinShown = null; this._err = null;
       this._root.addEventListener("click", (e) => this._click(e));
       this._root.addEventListener("change", (e) => this._change(e));
       this._root.addEventListener("focusout", () => setTimeout(() => { if (this._dirty) this._render(); }, 150));
@@ -246,11 +258,12 @@ select{appearance:none;-webkit-appearance:none;padding-right:44px;background-ima
 
     async _load() {
       try {
-        const [d, c] = await Promise.all([
+        const [d, c, h] = await Promise.all([
           this._hass.callWS({ type: "enhanced_sentinel/overview" }),
           this._hass.callWS({ type: "enhanced_sentinel/codes" }),
+          this._hass.callWS({ type: "enhanced_sentinel/history", hours: this._hours }),
         ]);
-        this._d = d; this._c = c; this._err = null;
+        this._d = d; this._c = c; this._h = h; this._err = null;
       } catch (e) {
         this._err = (e && e.message) || "Enhanced Sentinel ist nicht eingerichtet";
       }
@@ -269,7 +282,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:44px;background-ima
       let h = `<style>${CSS}</style><div class="top"><ha-menu-button></ha-menu-button><div class="ttl">Enhanced Sentinel</div></div><div class="pg">`;
       if (this._err) h += `<div class="card"><div class="err">${E(this._err)}</div></div>`;
       if (this._msg) h += `<div class="msg">${E(this._msg)}</div>`;
-      if (d && c) h += this._status(d, c) + this._sensors(d) + this._codes(c) + this._log(d);
+      if (d && c) h += this._status(d, c) + this._timeline() + this._sensors(d) + this._codes(c) + this._log(d);
       h += "</div>";
       this._root.innerHTML = h;
       const mb = this._root.querySelector("ha-menu-button");
@@ -283,6 +296,34 @@ select{appearance:none;-webkit-appearance:none;padding-right:44px;background-ima
         + `<div class="s" style="margin-top:10px">Eingangsverzögerung ${secText(d.settings.entry_delay)} · Ausgangsverzögerung ${secText(d.settings.exit_delay)} · Karenzzeit ${secText(d.settings.arm_grace)} · Automatisch scharf: ${d.settings.auto_arm ? "an" : "aus"}</div>`
         + (c.has_any ? "" : `<div class="warn">Noch kein Code eingerichtet. Die Anlage lässt sich erst scharf schalten, wenn ein Authenticator-Eintrag oder die feste PIN existiert.</div>`)
         + `</div>`;
+    }
+
+    _timeline() {
+      const h = this._h;
+      if (!h) return "";
+      const hrs = h.hours || this._hours;
+      const span = hrs * 3600e3, now = Date.now(), t0 = now - span;
+      const short = (t) => new Date(t).toLocaleString("de-DE", hrs <= 24 ? { hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      const rows = (h.openings || []).map((o, i) => {
+        const evs = (h.history || []).filter((x) => x.e === o.entity_id).map((x) => ({ t: Date.parse(x.t), s: x.s })).sort((a, b) => a.t - b.t);
+        const segs = [];
+        let from = evs.length ? (evs[0].s === "closed" ? t0 : null) : (o.open ? t0 : null);
+        for (const ev of evs) {
+          if (ev.s === "open") { if (from == null) from = ev.t; }
+          else if (from != null) { segs.push([from, ev.t]); from = null; }
+        }
+        if (from != null) segs.push([from, now]);
+        const bars = segs.map(([a, b]) => {
+          const l = Math.max(0, ((a - t0) / span) * 100), w = Math.min(100 - l, Math.max(0.6, ((b - a) / span) * 100));
+          return `<span class="seg" style="left:${l}%;width:${w}%" title="${E(short(Math.max(a, t0)))} bis ${b >= now - 1000 ? "jetzt" : E(short(b))}"></span>`;
+        }).join("");
+        const sub = [KIND[o.kind] || "Öffnung", o.area].filter(Boolean).join(" · ");
+        return `<div class="tlr${i === 0 ? " first" : ""}"><div><div class="n">${E(o.name)}<span class="chip ${o.open ? "on" : ""}">${!o.available ? "nicht erreichbar" : o.open ? "offen" : "zu"}</span></div><div class="tla">${E(sub)}</div></div><div class="trk">${bars}</div></div>`;
+      }).join("");
+      const opts = RANGES.map((r) => `<option value="${r[0]}"${r[0] === hrs ? " selected" : ""}>${r[1]}</option>`).join("");
+      const axis = rows ? `<div class="ax"><div></div><div class="axl"><span>${E(short(t0))}</span><span>${E(short(t0 + span / 2))}</span><span>jetzt</span></div></div>` : "";
+      const n = (h.openings || []).filter((o) => o.open).length;
+      return `<div class="card"><div class="tlh"><div><div class="h">Türen &amp; Fenster</div><div class="sub" style="margin-bottom:0">${n ? `${n} gerade offen.` : "Alles geschlossen."} Die Balken zeigen, wann ein Sensor offen war.</div></div><select id="hrs">${opts}</select></div>${rows || '<div class="mu">Noch keine Sensoren erkannt.</div>'}${axis}</div>`;
     }
 
     _sensors(d) {
@@ -321,6 +362,12 @@ select{appearance:none;-webkit-appearance:none;padding-right:44px;background-ima
     }
 
     async _change(e) {
+      if (e.target.id === "hrs") {
+        this._hours = parseInt(e.target.value, 10) || 24;
+        await this._load();
+        this._render(true);
+        return;
+      }
       const row = e.target.closest(".srow");
       if (!row) return;
       const role = row.querySelector('[data-f="role"]').value;
