@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix: Popup und Panel blieben nach einem Update im Browser-Cache hängen (der Cache-Parameter stand fest auf 0.6.0). Er folgt jetzt der Version aus `manifest.json`, neue Fassungen werden ab dem nächsten Release nach HA-Neustart und Neuladen der Seite geholt.
+
 ## 0.6.3
 
 - Popup im Kiosk-Format: feste Größe S (480 × 540 px, wie Licht, Heizmodus und Hausthür im Kiosk), Radius 26, dunkler Scrim mit Blur, Kopf mit Titel und Untertitel, kleiner Schließen-Button, Inhalt mittig und scrollbar. Ziffernblock, Anzeige und Buttons sind kompakter und passen in die Fläche. Der Statuspunkt im Popup entfällt (die Karte behält ihn).
