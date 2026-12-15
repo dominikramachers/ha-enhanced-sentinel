@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
@@ -29,6 +30,28 @@ def display_name(hass: HomeAssistant, entity_id: str | None) -> str:
     if device is None:
         return fallback
     return device.name_by_user or device.name or fallback
+
+
+def area_name(hass: HomeAssistant, entity_id: str | None) -> str | None:
+    """Raum der Entität (eigener Bereich, sonst der des Geräts) oder None."""
+    if not entity_id:
+        return None
+    entry = er.async_get(hass).async_get(entity_id)
+    if entry is None:
+        return None
+    area_id = entry.area_id
+    if not area_id and entry.device_id:
+        device = dr.async_get(hass).async_get(entry.device_id)
+        area_id = device.area_id if device else None
+    if not area_id:
+        return None
+    area = ar.async_get(hass).async_get_area(area_id)
+    return area.name if area else None
+
+
+def sensor_kind(device_class: str | None) -> str:
+    """Art des Sensors für Meldungen und Dashboards: window, door, garage_door oder opening."""
+    return device_class if device_class in ("window", "door", "garage_door") else "opening"
 
 
 def duration_to_seconds(value: Any, default: int) -> int:
