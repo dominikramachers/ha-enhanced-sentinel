@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - Popup: Scharf schalten und Entschärfen sind jetzt ein runder, animierter Button (Schild-Symbol, Ø 148 px). Im Ruhezustand atmet der Kreis leicht und zwei Ringe wandern nach außen, beim Darüberfahren wird der Glow stärker, beim Tippen läuft eine Welle und das Symbol hüpft. Bei "Bewegung reduzieren" im System entfallen die Dauer-Animationen.
 - Im Zustand scharf zeigt das Popup zuerst den roten Kreis "Entschärfen"; erst nach dem Tippen öffnet sich die Code-Eingabe. Bei Vorwarnung und Alarm erscheint die Code-Eingabe weiter sofort.
