@@ -318,7 +318,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:44px;background-ima
           return `<span class="seg" style="left:${l}%;width:${w}%" title="${E(short(Math.max(a, t0)))} bis ${b >= now - 1000 ? "jetzt" : E(short(b))}"></span>`;
         }).join("");
         const sub = [KIND[o.kind] || "Öffnung", o.area].filter(Boolean).join(" · ");
-        return `<div class="tlr${i === 0 ? " first" : ""}"><div><div class="n">${E(o.name)}<span class="chip ${o.open ? "on" : ""}">${!o.available ? "nicht erreichbar" : o.open ? "offen" : "zu"}</span></div><div class="tla">${E(sub)}</div></div><div class="trk">${bars}</div></div>`;
+        return `<div class="tlr${i === 0 ? " first" : ""}"><div><div class="n">${E(o.name)}</div><div class="tla">${E(sub)}</div></div><div class="trk">${bars}</div></div>`;
       }).join("");
       const opts = RANGES.map((r) => `<option value="${r[0]}"${r[0] === hrs ? " selected" : ""}>${r[1]}</option>`).join("");
       const axis = rows ? `<div class="ax"><div></div><div class="axl"><span>${E(short(t0))}</span><span>${E(short(t0 + span / 2))}</span><span>jetzt</span></div></div>` : "";
@@ -327,10 +327,16 @@ select{appearance:none;-webkit-appearance:none;padding-right:44px;background-ima
     }
 
     _sensors(d) {
-      const rows = d.sensors.map((s) => `<div class="row srow" data-e="${E(s.entity_id)}"><div class="grow"><div class="n">${E(s.name)}</div><div class="id">${E(s.entity_id)}</div></div>`
+      const info = {};
+      ((this._h && this._h.openings) || []).forEach((o) => { info[o.entity_id] = o; });
+      const rows = d.sensors.map((s) => {
+        const o = info[s.entity_id];
+        const sub = o ? [KIND[o.kind] || "Öffnung", o.area].filter(Boolean).join(" · ") : "";
+        return `<div class="row srow" data-e="${E(s.entity_id)}"><div class="grow"><div class="n">${E(s.name)}</div>${sub ? `<div class="tla">${E(sub)}</div>` : ""}<div class="id">${E(s.entity_id)}</div></div>`
         + `<span class="chip ${s.state === "on" ? "on" : ""}">${s.state === "on" ? "offen" : s.state === "off" ? "zu" : "nicht erreichbar"}</span>`
         + `<select data-f="role">${ROLES.map((r) => `<option value="${r[0]}"${r[0] === s.role ? " selected" : ""}>${r[1]}</option>`).join("")}</select>`
-        + `<input class="dl" data-f="delay" type="number" min="0" max="3600" placeholder="${d.settings.entry_delay} s" value="${s.delay == null ? "" : s.delay}" title="Eingangsverzögerung in Sekunden (leer = Standard)"${s.role === "entry" ? "" : " disabled"}></div>`).join("");
+        + `<input class="dl" data-f="delay" type="number" min="0" max="3600" placeholder="${d.settings.entry_delay} s" value="${s.delay == null ? "" : s.delay}" title="Eingangsverzögerung in Sekunden (leer = Standard)"${s.role === "entry" ? "" : " disabled"}></div>`;
+      }).join("");
       const opts = d.candidates.map((b) => `<option value="${E(b.entity_id)}">${E(b.name)} (${E(b.entity_id)})</option>`).join("");
       return `<div class="card"><div class="h">Sensoren</div><div class="sub">Türen, Fenster und Öffnungen werden automatisch erkannt. Die Verzögerung gilt nur für „Eingang“; leer lässt den Standard.</div>${rows || '<div class="mu">Noch keine Sensoren erkannt.</div>'}`
         + `<div class="add"><select id="addsel" style="flex:1;min-width:200px"><option value="">Weiteren Sensor hinzufügen …</option>${opts}</select><button class="btn" data-a="add-sensor">Hinzufügen</button></div></div>`;
