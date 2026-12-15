@@ -7,13 +7,19 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
+from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN
 
-FRONTEND_VERSION = "0.6.0"
 JS_URL = f"/{DOMAIN}_static/enhanced-sentinel.js"
 PANEL_JS_URL = f"/{DOMAIN}_static/enhanced-sentinel-panel.js"
 PANEL_PATH = "enhanced-sentinel"
+
+
+async def _version(hass: HomeAssistant) -> str:
+    """Version aus manifest.json: ändert sich bei jedem Release, damit der Browser neu lädt."""
+    integration = await async_get_integration(hass, DOMAIN)
+    return str(integration.version or "0")
 
 
 async def async_register_frontend(hass: HomeAssistant) -> None:
@@ -27,7 +33,7 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
             StaticPathConfig(PANEL_JS_URL, str(base / "enhanced-sentinel-panel.js"), False),
         ]
     )
-    add_extra_js_url(hass, f"{JS_URL}?v={FRONTEND_VERSION}")
+    add_extra_js_url(hass, f"{JS_URL}?v={await _version(hass)}")
     hass.data[DOMAIN]["_frontend"] = True
 
 
@@ -40,7 +46,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         hass,
         webcomponent_name="enhanced-sentinel-panel",
         frontend_url_path=PANEL_PATH,
-        module_url=f"{PANEL_JS_URL}?v={FRONTEND_VERSION}",
+        module_url=f"{PANEL_JS_URL}?v={await _version(hass)}",
         sidebar_title="Sentinel",
         sidebar_icon="mdi:shield-home",
         require_admin=True,
