@@ -15,6 +15,7 @@ from typing import Any, Callable
 from homeassistant.const import (
     EVENT_STATE_CHANGED,
     STATE_HOME,
+    STATE_OFF,
     STATE_ON,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
@@ -52,13 +53,16 @@ from .const import (
     TRIGGER_DURATION,
     TTS_REPEAT,
 )
-from .util import display_name
+from .util import area_name, display_name, sensor_kind
 
 _LOGGER = logging.getLogger(__name__)
 
 _NO_INFO = (STATE_UNKNOWN, STATE_UNAVAILABLE)
 
 NO_CODE_HINT = "Zuerst einen Authenticator-Eintrag oder eine feste PIN einrichten"
+
+# So viele Öffnen/Schließen-Ereignisse bleiben für den Verlauf gespeichert.
+HISTORY_MAX = 1500
 
 
 def _default_role(device_class: str | None) -> str:
@@ -82,6 +86,8 @@ class SentinelController:
         self.bypassed: set[str] = set()
         self.trigger_sensor: str | None = None
         self.log: deque[dict[str, Any]] = deque(maxlen=200)
+        # Öffnen/Schließen je Sensor: {"t": ISO-Zeit, "e": entity_id, "s": "open"|"closed"}
+        self.history: deque[dict[str, Any]] = deque(maxlen=HISTORY_MAX)
         self._suppress_auto = False   # nach manuellem Entschärfen bei Abwesenheit
         self._prev_presence: dict[str, str] = {}
         self._timers: dict[str, CALLBACK_TYPE] = {}
@@ -101,6 +107,7 @@ class SentinelController:
                 "delay": cfg.get("delay"),
             }
         self.log.extend(data.get("log") or [])
+        self.history.extend(data.get("history") or [])
         self._suppress_auto = bool(data.get("suppress_auto", False))
         saved = data.get("state")
         if saved in (S_ARMED, S_TRIGGERED):
@@ -130,6 +137,7 @@ class SentinelController:
         return {
             "sensors": self.sensors,
             "log": list(self.log),
+            "history": list(self.history),
             "suppress_auto": self._suppress_auto,
             "state": self.state,
             "reason": self.reason,
@@ -194,6 +202,17 @@ class SentinelController:
         """Anzeigename: Gerätename statt "Gerät Entität" (siehe util.display_name)."""
         return display_name(self.hass, entity_id)
 
+    def _label(self, entity_id: str | None) -> str:
+        """Name mit Raum: "Sensor Schlafzimmerfenster (Schlafzimmer)".
+
+        Steht der Raum schon im Namen, bleibt der Name allein.
+        """
+        name = self._name(entity_id)
+        area = area_name(self.hass, entity_id)
+        if area and area.lower() not in name.lower():
+            return f"{name} ({area})"
+        return name
+
     # ------------------------------------------------------------------ Sensoren
 
     @callback
@@ -228,6 +247,47 @@ class SentinelController:
             and st.state == STATE_ON
         ]
 
+    def _device_class(self, entity_id: str) -> str | None:
+        st = self.hass.states.get(entity_id)
+        return st.attributes.get("device_class") if st else None
+
+    def openings(self) -> list[dict[str, Any]]:
+        """Alle überwachten Türen/Fenster mit Zustand, Raum und Art.
+
+        Das ist die Datenquelle für Dashboards, Kiosk und Push-Texte (ohne ignorierte Sensoren).
+        """
+        result: list[dict[str, Any]] = []
+        for eid, cfg in self.sensors.items():
+            if cfg["role"] == ROLE_IGNORE:
+                continue
+            st = self.hass.states.get(eid)
+            result.append(
+                {
+                    "entity_id": eid,
+                    "name": self._name(eid),
+                    "kind": sensor_kind(self._device_class(eid)),
+                    "area": area_name(self.hass, eid),
+                    "open": st is not None and st.state == STATE_ON,
+                    "available": st is not None and st.state != STATE_UNAVAILABLE,
+                    "since": st.last_changed.isoformat() if st else None,
+                    "role": cfg["role"],
+                }
+            )
+        result.sort(key=lambda o: ((o["area"] or "￿").lower(), o["name"].lower()))
+        return result
+
+    def history_since(self, hours: int, entity_id: str | None = None) -> list[dict[str, Any]]:
+        """Öffnen/Schließen-Ereignisse der letzten Stunden (älteste zuerst)."""
+        cutoff = dt_util.now() - timedelta(hours=hours)
+        result: list[dict[str, Any]] = []
+        for item in self.history:
+            if entity_id and item.get("e") != entity_id:
+                continue
+            when = dt_util.parse_datetime(item.get("t", ""))
+            if when is not None and when >= cutoff:
+                result.append(item)
+        return result
+
     def _delay_for(self, entity_id: str) -> int:
         override = self.sensors.get(entity_id, {}).get("delay")
         return int(override) if override is not None else self.settings[CONF_ENTRY_DELAY]
@@ -239,10 +299,13 @@ class SentinelController:
             return
         role = cfg["role"]
         away = self.presence()["all_away"]
+        self.history.append({"t": dt_util.now().isoformat(), "e": entity_id, "s": "open"})
         self._event(
             "sensor_open",
-            f"{self._name(entity_id)} geöffnet",
+            f"{self._label(entity_id)} wurde geöffnet",
             entity_id,
+            kind=sensor_kind(self._device_class(entity_id)),
+            area=area_name(self.hass, entity_id),
             away=away,
             alarm_state=self.state,
         )
@@ -256,6 +319,21 @@ class SentinelController:
         elif self.state == S_PENDING and role == ROLE_INSTANT:
             self._trigger(entity_id)
         # In pending läuft die erste Frist weiter (Eingangssensor), sie wird nicht verlängert.
+
+    @callback
+    def _sensor_closed(self, entity_id: str) -> None:
+        cfg = self.sensors.get(entity_id)
+        if not cfg or cfg["role"] == ROLE_IGNORE:
+            return
+        self.history.append({"t": dt_util.now().isoformat(), "e": entity_id, "s": "closed"})
+        self._event(
+            "sensor_close",
+            f"{self._label(entity_id)} wurde geschlossen",
+            entity_id,
+            kind=sensor_kind(self._device_class(entity_id)),
+            area=area_name(self.hass, entity_id),
+            alarm_state=self.state,
+        )
 
     # ------------------------------------------------------------------ Zustandswechsel
 
@@ -481,7 +559,9 @@ class SentinelController:
                 return
             if new.state == STATE_ON and (old is None or old.state != STATE_ON):
                 self._sensor_opened(eid)
-            elif new.state != STATE_ON and eid in self.bypassed:
+            elif new.state != STATE_ON:
+                if new.state == STATE_OFF and old is not None and old.state == STATE_ON:
+                    self._sensor_closed(eid)
                 self.bypassed.discard(eid)
             self._notify()
         elif old is None or old.state != new.state:
