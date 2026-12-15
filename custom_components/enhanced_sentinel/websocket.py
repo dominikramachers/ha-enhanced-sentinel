@@ -1,17 +1,21 @@
 """Websocket-API von Enhanced Sentinel (für Popup, Karte und Konfig-Panel).
 
-Entschärfen und Scharfschalten darf jeder angemeldete Nutzer (der Code schützt),
-die Verwaltung der Codes und Sensoren nur Admins. Einträge werden über "entry_id"
-angesprochen ("id" ist die Nachrichten-ID von Home Assistant).
+Entschärfen und Scharfschalten darf jeder angemeldete Nutzer (der Code schützt).
+Die Verwaltung der Codes und Sensoren dürfen Admins und die in den Optionen freigegebenen
+Personen ("panel_persons"). Einträge werden über "entry_id" angesprochen ("id" ist die
+Nachrichten-ID von Home Assistant).
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from functools import wraps
 from typing import Any
 
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
@@ -19,6 +23,7 @@ from .const import (
     CONF_AUTO_ARM,
     CONF_ENTRY_DELAY,
     CONF_EXIT_DELAY,
+    CONF_PANEL_PERSONS,
     DOMAIN,
     MAX_DELAY,
     ROLES,
@@ -31,6 +36,33 @@ def _controller(hass: HomeAssistant) -> SentinelController | None:
         if isinstance(data, dict) and "controller" in data:
             return data["controller"]
     return None
+
+
+def _panel_user_ids(hass: HomeAssistant, ctrl: SentinelController | None) -> set[str]:
+    """Benutzer-IDs der in den Optionen freigegebenen Personen."""
+    if ctrl is None:
+        return set()
+    ids: set[str] = set()
+    for person in ctrl.settings.get(CONF_PANEL_PERSONS) or []:
+        state = hass.states.get(person)
+        if state and (uid := state.attributes.get("user_id")):
+            ids.add(uid)
+    return ids
+
+
+def require_panel_access(func: Callable) -> Callable:
+    """Wie require_admin, lässt aber auch freigegebene Personen zu."""
+
+    @wraps(func)
+    def check(hass: HomeAssistant, connection: Any, msg: dict) -> Any:
+        user = connection.user
+        if user is None or not (
+            user.is_admin or user.id in _panel_user_ids(hass, _controller(hass))
+        ):
+            raise Unauthorized()
+        return func(hass, connection, msg)
+
+    return check
 
 
 def _need(hass: HomeAssistant, connection: Any, msg: dict) -> SentinelController | None:
@@ -65,7 +97,7 @@ async def ws_arm(hass: HomeAssistant, connection: Any, msg: dict) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/overview"})
-@websocket_api.require_admin
+@require_panel_access
 @websocket_api.async_response
 async def ws_overview(hass: HomeAssistant, connection: Any, msg: dict) -> None:
     """Zustand, Anwesenheit, Sensoren und Protokoll für das Konfig-Panel."""
@@ -119,7 +151,7 @@ async def ws_overview(hass: HomeAssistant, connection: Any, msg: dict) -> None:
         vol.Optional("delay"): vol.Any(None, vol.All(int, vol.Range(min=0, max=MAX_DELAY))),
     }
 )
-@websocket_api.require_admin
+@require_panel_access
 @websocket_api.async_response
 async def ws_set_sensor(hass: HomeAssistant, connection: Any, msg: dict) -> None:
     if (ctrl := _need(hass, connection, msg)) is None:
@@ -129,7 +161,7 @@ async def ws_set_sensor(hass: HomeAssistant, connection: Any, msg: dict) -> None
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/codes"})
-@websocket_api.require_admin
+@require_panel_access
 @websocket_api.async_response
 async def ws_codes(hass: HomeAssistant, connection: Any, msg: dict) -> None:
     if (ctrl := _need(hass, connection, msg)) is None:
@@ -143,7 +175,7 @@ async def ws_codes(hass: HomeAssistant, connection: Any, msg: dict) -> None:
 @websocket_api.websocket_command(
     {vol.Required("type"): f"{DOMAIN}/totp_create", vol.Required("person"): str, vol.Required("label"): str}
 )
-@websocket_api.require_admin
+@require_panel_access
 @websocket_api.async_response
 async def ws_totp_create(hass: HomeAssistant, connection: Any, msg: dict) -> None:
     if (ctrl := _need(hass, connection, msg)) is None:
@@ -157,7 +189,7 @@ async def ws_totp_create(hass: HomeAssistant, connection: Any, msg: dict) -> Non
 @websocket_api.websocket_command(
     {vol.Required("type"): f"{DOMAIN}/totp_confirm", vol.Required("entry_id"): str, vol.Required("code"): str}
 )
-@websocket_api.require_admin
+@require_panel_access
 @websocket_api.async_response
 async def ws_totp_confirm(hass: HomeAssistant, connection: Any, msg: dict) -> None:
     if (ctrl := _need(hass, connection, msg)) is None:
@@ -167,7 +199,7 @@ async def ws_totp_confirm(hass: HomeAssistant, connection: Any, msg: dict) -> No
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/totp_delete", vol.Required("entry_id"): str})
-@websocket_api.require_admin
+@require_panel_access
 @websocket_api.async_response
 async def ws_totp_delete(hass: HomeAssistant, connection: Any, msg: dict) -> None:
     if (ctrl := _need(hass, connection, msg)) is None:
@@ -177,7 +209,7 @@ async def ws_totp_delete(hass: HomeAssistant, connection: Any, msg: dict) -> Non
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/pin_set", vol.Optional("pin"): str})
-@websocket_api.require_admin
+@require_panel_access
 @websocket_api.async_response
 async def ws_pin_set(hass: HomeAssistant, connection: Any, msg: dict) -> None:
     """Ohne "pin" wird eine PIN erzeugt; sie steht nur in dieser Antwort."""
@@ -193,7 +225,7 @@ async def ws_pin_set(hass: HomeAssistant, connection: Any, msg: dict) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/pin_disable"})
-@websocket_api.require_admin
+@require_panel_access
 @websocket_api.async_response
 async def ws_pin_disable(hass: HomeAssistant, connection: Any, msg: dict) -> None:
     if (ctrl := _need(hass, connection, msg)) is None:

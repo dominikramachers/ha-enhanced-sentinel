@@ -37,8 +37,12 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.data[DOMAIN]["_frontend"] = True
 
 
-async def async_register_panel(hass: HomeAssistant) -> None:
-    """Konfig-Panel in der Seitenleiste (nur Admins)."""
+async def async_register_panel(hass: HomeAssistant, require_admin: bool = True) -> None:
+    """Konfig-Panel in der Seitenleiste.
+
+    Standard: nur Admins. Sind in den Optionen Personen freigegeben, ist das Panel nicht mehr
+    von Home Assistant gesperrt; die Verwaltungsbefehle prüfen dann Admin oder freigegebene Person.
+    """
     store = hass.data.setdefault(DOMAIN, {})
     if store.get("_panel"):
         return
@@ -49,7 +53,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         module_url=f"{PANEL_JS_URL}?v={await _version(hass)}",
         sidebar_title="Sentinel",
         sidebar_icon="mdi:shield-home",
-        require_admin=True,
+        require_admin=require_admin,
         config={},
     )
     store["_panel"] = True

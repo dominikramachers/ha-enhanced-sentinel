@@ -13,6 +13,7 @@ CONF_EXIT_DELAY = "exit_delay"        # Ausgangsverzögerung
 CONF_ENTRY_DELAY = "entry_delay"      # Eingangsverzögerung (Standard)
 CONF_OPEN_NOTIFY_DELAY = "open_notify_delay"  # Meldung "offen bei Abwesenheit" nach ...
 CONF_ADMIN_ONLY = "admin_only"
+CONF_PANEL_PERSONS = "panel_persons"  # person-Entitäten (Nicht-Admins), die das Panel nutzen dürfen
 CONF_OUTPUTS = "outputs"              # media_player / siren für Ton bei Alarm
 
 # Standardwerte (Sekunden bzw. Wahrheitswerte)
@@ -25,6 +26,7 @@ DEFAULT_EXIT_DELAY = 60
 DEFAULT_ENTRY_DELAY = 60
 DEFAULT_OPEN_NOTIFY_DELAY = 600  # 10 Minuten
 DEFAULT_ADMIN_ONLY = False
+DEFAULT_PANEL_PERSONS: list[str] = []
 DEFAULT_OUTPUTS: list[str] = []
 
 # Beschränkungen
