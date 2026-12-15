@@ -1,8 +1,10 @@
 """Websocket-API von Enhanced Sentinel (für Popup, Karte und Konfig-Panel).
 
 Entschärfen und Scharfschalten darf jeder angemeldete Nutzer (der Code schützt),
-die Verwaltung der Codes und Sensoren nur Admins. Einträge werden über "entry_id"
-angesprochen ("id" ist die Nachrichten-ID von Home Assistant).
+die Verwaltung der Codes und Sensoren nur Admins. Die Öffnungen (Türen/Fenster) und
+ihr Verlauf sind für jeden angemeldeten Nutzer lesbar, damit Dashboards und Kiosk sie
+anzeigen können. Einträge werden über "entry_id" angesprochen ("id" ist die
+Nachrichten-ID von Home Assistant).
 """
 from __future__ import annotations
 
@@ -62,6 +64,37 @@ async def ws_arm(hass: HomeAssistant, connection: Any, msg: dict) -> None:
     if ok:
         ctrl.async_arm_away("Manuell")
     connection.send_result(msg["id"], {"ok": ok, "error": why})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/openings"})
+@websocket_api.async_response
+async def ws_openings(hass: HomeAssistant, connection: Any, msg: dict) -> None:
+    """Alle überwachten Türen/Fenster: entity_id, name, kind, area, open, since, role."""
+    if (ctrl := _need(hass, connection, msg)) is None:
+        return
+    connection.send_result(msg["id"], {"openings": ctrl.openings()})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/history",
+        vol.Optional("hours", default=24): vol.All(int, vol.Range(min=1, max=720)),
+        vol.Optional("entity_id"): cv.entity_id,
+    }
+)
+@websocket_api.async_response
+async def ws_history(hass: HomeAssistant, connection: Any, msg: dict) -> None:
+    """Öffnen/Schließen der letzten Stunden: Liste aus {t, e, s} (s = open | closed), älteste zuerst."""
+    if (ctrl := _need(hass, connection, msg)) is None:
+        return
+    connection.send_result(
+        msg["id"],
+        {
+            "hours": msg["hours"],
+            "history": ctrl.history_since(msg["hours"], msg.get("entity_id")),
+            "openings": ctrl.openings(),
+        },
+    )
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/overview"})
@@ -207,6 +240,8 @@ def async_register(hass: HomeAssistant) -> None:
     for handler in (
         ws_disarm,
         ws_arm,
+        ws_openings,
+        ws_history,
         ws_overview,
         ws_set_sensor,
         ws_codes,

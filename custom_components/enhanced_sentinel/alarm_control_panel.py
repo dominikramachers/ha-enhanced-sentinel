@@ -78,12 +78,17 @@ class SentinelAlarmPanel(AlarmControlPanelEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         c = self._controller
+        openings = c.openings()
         return {
             "reason": c.reason,
             "deadline": c.deadline.isoformat() if c.deadline else None,
             "grace_deadline": c.grace_deadline.isoformat() if c.grace_deadline else None,
             "trigger_sensor": c.trigger_sensor,
             "open_sensors": c.open_sensors(),
+            # Für Dashboards: alle überwachten Türen/Fenster mit Art (kind), Raum (area),
+            # Zustand (open) und Zeitpunkt der letzten Änderung (since)
+            "openings": openings,
+            "open_count": sum(1 for o in openings if o["open"]),
             "bypassed": sorted(c.bypassed),
             "sensors": c.sensors,
             "presence": c.presence(),

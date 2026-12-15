@@ -49,6 +49,9 @@ _METHODS = {"totp": "Authenticator", "pin": "PIN"}
 _REASON_RE = re.compile(r"^(?:Scharf|Unscharf) \((.*)\)$")
 _TAIL_RE = re.compile(r"^(.*?) \(([^()]*)\)$")
 
+_KIND_WORD = {"window": "Fenster", "door": "Tür", "garage_door": "Garagentor", "opening": "Öffnung"}
+_KIND_GROUP = {"window": "window", "door": "door", "garage_door": "door"}
+
 
 def _reason(text: str) -> str:
     """Grund aus dem Protokolltext holen: "Unscharf (Manuell)" -> "Manuell"."""
@@ -77,6 +80,52 @@ def _disarm_message(text: str) -> str:
     if reason.startswith("Ankunft: "):
         return f"Entschärft durch Ankunft von {reason[len('Ankunft: '):]}"
     return f"Entschärft · {reason}" if reason else "Entschärft"
+
+
+def _prep(area: str) -> str:
+    """"im Schlafzimmer", aber "in der Küche" (grobe Regel: Endung -e = weiblich)."""
+    return f"in der {area}" if area.lower().endswith("e") else f"im {area}"
+
+
+def _join(parts: list[str]) -> str:
+    if len(parts) <= 1:
+        return "".join(parts)
+    return ", ".join(parts[:-1]) + " und " + parts[-1]
+
+
+def open_message(items: list[dict[str, Any]]) -> tuple[str, str]:
+    """Titel und Text für die gesammelte Meldung "noch offen".
+
+    items: offene Öffnungen aus ``controller.openings()`` (kind, area, name).
+    Eine Öffnung: "Fenster noch geöffnet" / "Fenster im Schlafzimmer ist noch geöffnet.".
+    Ab zwei: "Einige Fenster sind noch geöffnet" usw. mit den Räumen im Text.
+    """
+    if len(items) == 1:
+        o = items[0]
+        word = _KIND_WORD.get(o.get("kind"), "Öffnung")
+        if o.get("area"):
+            return f"{word} noch geöffnet", f"{word} {_prep(o['area'])} ist noch geöffnet."
+        return f"{word} noch geöffnet", f"{o['name']} ist noch geöffnet."
+
+    groups = {_KIND_GROUP.get(o.get("kind"), "other") for o in items}
+    if groups == {"window"}:
+        title = "Einige Fenster sind noch geöffnet"
+    elif groups == {"door"}:
+        title = "Einige Türen sind noch geöffnet"
+    elif groups == {"other"}:
+        title = "Einige Öffnungen sind noch geöffnet"
+    else:
+        title = "Einige Fenster & Türen sind noch geöffnet"
+    mixed = len(groups) > 1
+
+    counts: dict[str, int] = {}
+    for o in items:
+        label = o.get("area") or o["name"]
+        if mixed:
+            label = f"{label} ({_KIND_WORD.get(o.get('kind'), 'Öffnung')})"
+        counts[label] = counts.get(label, 0) + 1
+    parts = [label if n == 1 else f"{n}× {label}" for label, n in counts.items()]
+    return title, _join(parts) + "."
 
 
 @callback
@@ -192,7 +241,8 @@ class SentinelNotifier:
         elif etype == "code_locked":
             self._send("alarm_code_gesperrt", "Code-Eingabe gesperrt", text)
         elif etype == "grace":
-            # Alle weg: Sensoren, die jetzt schon offen stehen, ebenfalls prüfen
+            # Alle weg: Der Stand "schon gemeldet" beginnt neu, offene Sensoren werden geprüft
+            self._open_sent.clear()
             for sid in self.controller.open_sensors():
                 self._schedule_open(sid)
         elif etype == "sensor_open" and data.get("away"):
@@ -202,30 +252,31 @@ class SentinelNotifier:
 
     @callback
     def _schedule_open(self, entity_id: str | None) -> None:
-        if not entity_id or entity_id in self._open_sent or f"open:{entity_id}" in self._timers:
+        """Gesammelte Meldung planen (ein Timer für alle offenen Sensoren)."""
+        if not entity_id or entity_id in self._open_sent or "open_summary" in self._timers:
             return
         if self.controller.sensors.get(entity_id, {}).get("role") == ROLE_IGNORE:
             return
         delay = int(self.settings.get(CONF_OPEN_NOTIFY_DELAY, 0))
-        self._later(f"open:{entity_id}", delay, lambda: self._open_due(entity_id))
+        self._later("open_summary", delay, self._open_due)
+
+    def _unsent_open(self) -> list[str]:
+        return [e for e in self.controller.open_sensors() if e not in self._open_sent]
 
     @callback
-    def _open_due(self, entity_id: str) -> None:
-        st = self.hass.states.get(entity_id)
-        if st is None or st.state != STATE_ON:
-            return
+    def _open_due(self) -> None:
         if not self.controller.presence()["all_away"]:
             return
         # In pending/triggered meldet schon der Alarm selbst
         if self.controller.state in (S_PENDING, S_TRIGGERED):
             return
-        self._open_sent.add(entity_id)
-        name = self.controller._name(entity_id)  # noqa: SLF001
-        self._send(
-            "alarm_offen_abwesend",
-            "Offen bei Abwesenheit",
-            f"{name} steht offen, obwohl niemand zuhause ist.",
-        )
+        items = [o for o in self.controller.openings() if o["open"]]
+        if not any(o["entity_id"] not in self._open_sent for o in items):
+            return
+        # Eine Meldung mit allem, was gerade offen ist (auch früher Gemeldetes)
+        self._open_sent.update(o["entity_id"] for o in items)
+        title, message = open_message(items)
+        self._send("alarm_offen_abwesend", title, message)
 
     # ------------------------------------------------------------------ Sensor-Probleme
 
@@ -241,7 +292,8 @@ class SentinelNotifier:
         if cfg is not None and cfg.get("role") != ROLE_IGNORE:
             if new.state != STATE_ON:
                 self._open_sent.discard(eid)
-                self._cancel(f"open:{eid}")
+                if "open_summary" in self._timers and not self._unsent_open():
+                    self._cancel("open_summary")
             if new.state == STATE_UNAVAILABLE:
                 self._later(f"gone:{eid}", PROBLEM_DELAY, lambda: self._gone_due(eid))
             else:
