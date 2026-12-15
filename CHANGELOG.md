@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Push "Offen bei Abwesenheit": eine gesammelte Meldung statt einer je Sensor. Der Titel nennt die Art, zum Beispiel "Fenster noch geöffnet" oder "Einige Fenster & Türen sind noch geöffnet" (ab zwei offenen Sensoren). Der Text nennt die Räume: "Fenster im Schlafzimmer ist noch geöffnet." oder "Schlafzimmer, Bad und Küche.". Geht später noch etwas auf, kommt eine neue Gesamtmeldung; beim Schließen gibt es keine Meldung.
+- Protokoll: Jedes Öffnen und Schließen eines überwachten Sensors steht mit Raum im Protokoll, zum Beispiel "Sensor Wohnungstür (Flur) wurde geöffnet" und "... wurde geschlossen". Neues Ereignis `sensor_close`; `sensor_open` und `sensor_close` tragen jetzt `kind` und `area`.
+- Verlauf: Öffnen und Schließen werden gesondert gespeichert (die letzten 1500 Ereignisse, übersteht Neustarts).
+- Panel: neue Karte "Türen & Fenster" mit dem aktuellen Zustand und einer Zeitleiste je Sensor (6 Stunden bis 30 Tage).
+- Daten für Dashboards und Kiosk: Das Attribut `openings` der Entität `alarm_control_panel.enhanced_sentinel` listet alle überwachten Türen und Fenster mit `entity_id`, `name`, `kind` (window, door, garage_door, opening), `area`, `open`, `available`, `since` und `role`; dazu `open_count`. Die Websocket-Befehle `enhanced_sentinel/openings` und `enhanced_sentinel/history` (Stunden, optional `entity_id`) liefern dasselbe und den Verlauf für jeden angemeldeten Nutzer.
 - Fix: Sensornamen ohne Doppelung. Statt "Sensor Wohnungstür Tür" (Gerät + Entität) zeigen Panel, Push-Meldungen, Protokoll und Alarm-Ansage den Namen des Geräts ("Sensor Wohnungstür"). Hat die Entität einen eigenen, vom Nutzer vergebenen Namen oder kein Gerät, bleibt der bisherige Name.
 - Panel: Der Dropdown-Pfeil sitzt jetzt 16 px vom rechten Rand (eigener Pfeil statt Browser-Standard), rechts ist Innenabstand, damit der Text nicht darunterläuft.
 
