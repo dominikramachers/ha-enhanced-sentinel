@@ -40,8 +40,6 @@
 - **Push-Meldungen** über [Enhanced Notify](https://github.com/dominikramachers/ha-enhanced-notify), Kategorie „Sicherheit“.
 - **Sirene und Ansage:** beliebige `siren` und `media_player` als Ausgabe.
 
-> **Status: Beta.** Scharfschalten, Vorwarnung, Alarm und Entschärfen (feste PIN und Authenticator) sind bei Anwesenheit getestet. Automatisches Scharfschalten bei Abwesenheit und das Entschärfen bei Ankunft sind noch nicht im Echtbetrieb geprüft.
-
 > Komfort- und Warnlösung, keine zertifizierte Einbruchmeldeanlage. Fällt HA oder das Funknetz aus, schlägt sie nicht an.
 
 ## Voraussetzungen
