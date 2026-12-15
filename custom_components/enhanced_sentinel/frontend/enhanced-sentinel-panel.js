@@ -182,6 +182,7 @@
 .btn:disabled{opacity:.45;cursor:default}
 input,select{background:rgba(255,255,255,.06);color:inherit;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:9px 12px;font-size:14px;font-family:inherit;min-width:0}
 option{background:#1c1c21;color:#f4f4f6}
+select{appearance:none;-webkit-appearance:none;padding-right:44px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c4c4cc' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:14px}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;border-top:1px solid rgba(255,255,255,.07)}
 .row:first-of-type{border-top:0}
 .row .grow{flex:1;min-width:150px}
