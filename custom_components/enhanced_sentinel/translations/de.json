@@ -14,6 +14,7 @@
           "entry_delay": "Eingangsverzögerung (Standard)",
           "open_notify_delay": "Meldung \"offen bei Abwesenheit\" nach",
           "admin_only": "Nur für Admins anzeigen",
+          "panel_persons": "Personen mit Zugriff auf das Sentinel-Panel (zusätzlich zu Admins)",
           "outputs": "Ausgabegeräte bei Alarm (Lautsprecher, Sirenen)"
         },
         "data_description": {
@@ -21,6 +22,7 @@
           "unifi_trackers": "Nur nötig, wenn UniFi-WLAN aktiv ist: die device_tracker-Entitäten der Handys.",
           "entry_delay": "Gilt für Eingangssensoren; pro Sensor überschreibbar.",
           "open_notify_delay": "So lange darf eine Tür oder ein Fenster bei Abwesenheit offen stehen, bevor eine Push-Meldung kommt (0 = sofort).",
+          "panel_persons": "Leer = Panel nur für Admins. Gewählte Personen (Nicht-Admins) dürfen im Panel Codes, PIN und Sensoren verwalten. Wer das Panel sieht, steuerst du zusätzlich z. B. über die Panel-Liste der Warden-Gruppe.",
           "outputs": "Standard: keine. Lautsprecher bekommen eine Ansage (TTS), Sirenen werden eingeschaltet."
         }
       }
@@ -47,6 +49,7 @@
           "entry_delay": "Eingangsverzögerung (Standard)",
           "open_notify_delay": "Meldung \"offen bei Abwesenheit\" nach",
           "admin_only": "Nur für Admins anzeigen",
+          "panel_persons": "Personen mit Zugriff auf das Sentinel-Panel (zusätzlich zu Admins)",
           "outputs": "Ausgabegeräte bei Alarm (Lautsprecher, Sirenen)"
         },
         "data_description": {
@@ -54,6 +57,7 @@
           "unifi_trackers": "Nur nötig, wenn UniFi-WLAN aktiv ist: die device_tracker-Entitäten der Handys.",
           "entry_delay": "Gilt für Eingangssensoren; pro Sensor überschreibbar.",
           "open_notify_delay": "So lange darf eine Tür oder ein Fenster bei Abwesenheit offen stehen, bevor eine Push-Meldung kommt (0 = sofort).",
+          "panel_persons": "Leer = Panel nur für Admins. Gewählte Personen (Nicht-Admins) dürfen im Panel Codes, PIN und Sensoren verwalten. Wer das Panel sieht, steuerst du zusätzlich z. B. über die Panel-Liste der Warden-Gruppe.",
           "outputs": "Standard: keine. Lautsprecher bekommen eine Ansage (TTS), Sirenen werden eingeschaltet."
         }
       }

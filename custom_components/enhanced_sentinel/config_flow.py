@@ -17,6 +17,7 @@ from .const import (
     CONF_EXIT_DELAY,
     CONF_OPEN_NOTIFY_DELAY,
     CONF_OUTPUTS,
+    CONF_PANEL_PERSONS,
     CONF_UNIFI_TRACKERS,
     CONF_USE_GPS,
     CONF_USE_UNIFI,
@@ -27,6 +28,7 @@ from .const import (
     DEFAULT_EXIT_DELAY,
     DEFAULT_OPEN_NOTIFY_DELAY,
     DEFAULT_OUTPUTS,
+    DEFAULT_PANEL_PERSONS,
     DEFAULT_UNIFI_TRACKERS,
     DEFAULT_USE_GPS,
     DEFAULT_USE_UNIFI,
@@ -79,6 +81,12 @@ def _schema(current: dict[str, Any]) -> vol.Schema:
             vol.Required(
                 CONF_ADMIN_ONLY, default=current.get(CONF_ADMIN_ONLY, DEFAULT_ADMIN_ONLY)
             ): selector.BooleanSelector(),
+            vol.Optional(
+                CONF_PANEL_PERSONS,
+                default=current.get(CONF_PANEL_PERSONS, DEFAULT_PANEL_PERSONS),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="person", multiple=True)
+            ),
             vol.Optional(
                 CONF_OUTPUTS, default=current.get(CONF_OUTPUTS, DEFAULT_OUTPUTS)
             ): selector.EntitySelector(

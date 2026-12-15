@@ -22,6 +22,7 @@ from .const import (
     CONF_EXIT_DELAY,
     CONF_OPEN_NOTIFY_DELAY,
     CONF_OUTPUTS,
+    CONF_PANEL_PERSONS,
     CONF_UNIFI_TRACKERS,
     CONF_USE_GPS,
     CONF_USE_UNIFI,
@@ -32,6 +33,7 @@ from .const import (
     DEFAULT_EXIT_DELAY,
     DEFAULT_OPEN_NOTIFY_DELAY,
     DEFAULT_OUTPUTS,
+    DEFAULT_PANEL_PERSONS,
     DEFAULT_UNIFI_TRACKERS,
     DEFAULT_USE_GPS,
     DEFAULT_USE_UNIFI,
@@ -78,6 +80,7 @@ def get_settings(entry: ConfigEntry) -> dict:
             opts.get(CONF_OPEN_NOTIFY_DELAY), DEFAULT_OPEN_NOTIFY_DELAY
         ),
         CONF_ADMIN_ONLY: opts.get(CONF_ADMIN_ONLY, DEFAULT_ADMIN_ONLY),
+        CONF_PANEL_PERSONS: list(opts.get(CONF_PANEL_PERSONS, DEFAULT_PANEL_PERSONS)),
         CONF_OUTPUTS: list(opts.get(CONF_OUTPUTS, DEFAULT_OUTPUTS)),
     }
 
@@ -130,7 +133,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not hass.services.has_service(DOMAIN, SERVICE_DISARM):
         hass.services.async_register(DOMAIN, SERVICE_DISARM, _disarm, schema=DISARM_SCHEMA)
 
-    await async_register_panel(hass)
+    # Panel nur dann für Nicht-Admins zugänglich, wenn Personen freigegeben sind
+    await async_register_panel(hass, require_admin=not settings[CONF_PANEL_PERSONS])
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True

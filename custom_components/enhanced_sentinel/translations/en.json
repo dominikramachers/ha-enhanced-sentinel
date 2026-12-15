@@ -14,6 +14,7 @@
           "entry_delay": "Entry delay (default)",
           "open_notify_delay": "Notify \"open while away\" after",
           "admin_only": "Show to admins only",
+          "panel_persons": "People allowed to use the Sentinel panel (in addition to admins)",
           "outputs": "Alarm output devices (speakers, sirens)"
         },
         "data_description": {
@@ -21,6 +22,7 @@
           "unifi_trackers": "Only needed when UniFi Wi-Fi is enabled: the device_tracker entities of the phones.",
           "entry_delay": "Applies to entry sensors; can be overridden per sensor.",
           "open_notify_delay": "How long a door or window may stay open while everyone is away before a push is sent (0 = immediately).",
+          "panel_persons": "Empty = panel for admins only. Selected people (non-admins) may manage codes, PIN and sensors in the panel. Who sees the panel can additionally be controlled, e.g. via the panel list of a Warden group.",
           "outputs": "Default: none. Speakers get an announcement (TTS), sirens are switched on."
         }
       }
@@ -47,6 +49,7 @@
           "entry_delay": "Entry delay (default)",
           "open_notify_delay": "Notify \"open while away\" after",
           "admin_only": "Show to admins only",
+          "panel_persons": "People allowed to use the Sentinel panel (in addition to admins)",
           "outputs": "Alarm output devices (speakers, sirens)"
         },
         "data_description": {
@@ -54,6 +57,7 @@
           "unifi_trackers": "Only needed when UniFi Wi-Fi is enabled: the device_tracker entities of the phones.",
           "entry_delay": "Applies to entry sensors; can be overridden per sensor.",
           "open_notify_delay": "How long a door or window may stay open while everyone is away before a push is sent (0 = immediately).",
+          "panel_persons": "Empty = panel for admins only. Selected people (non-admins) may manage codes, PIN and sensors in the panel. Who sees the panel can additionally be controlled, e.g. via the panel list of a Warden group.",
           "outputs": "Default: none. Speakers get an announcement (TTS), sirens are switched on."
         }
       }
