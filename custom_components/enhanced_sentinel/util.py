@@ -3,7 +3,32 @@ from __future__ import annotations
 
 from typing import Any
 
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+
 from .const import MAX_DELAY, MIN_DELAY
+
+
+def display_name(hass: HomeAssistant, entity_id: str | None) -> str:
+    """Anzeigename einer Entität ohne Doppelung.
+
+    Home Assistant setzt friendly_name aus Gerät und Entität zusammen
+    ("Sensor Wohnungstür" + "Tür" = "Sensor Wohnungstür Tür"). Gehört die Entität zu
+    einem Gerät und hat keinen eigenen, vom Nutzer vergebenen Namen, nehmen wir den
+    Gerätenamen. Sonst bleibt es beim bisherigen Namen.
+    """
+    if not entity_id:
+        return "unbekannt"
+    st = hass.states.get(entity_id)
+    fallback = (st.attributes.get("friendly_name") if st else None) or entity_id
+    entry = er.async_get(hass).async_get(entity_id)
+    if entry is None or entry.name or not entry.device_id:
+        return fallback
+    device = dr.async_get(hass).async_get(entry.device_id)
+    if device is None:
+        return fallback
+    return device.name_by_user or device.name or fallback
 
 
 def duration_to_seconds(value: Any, default: int) -> int:

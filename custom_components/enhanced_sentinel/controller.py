@@ -52,6 +52,7 @@ from .const import (
     TRIGGER_DURATION,
     TTS_REPEAT,
 )
+from .util import display_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -190,10 +191,8 @@ class SentinelController:
         self._save()
 
     def _name(self, entity_id: str | None) -> str:
-        if not entity_id:
-            return "unbekannt"
-        st = self.hass.states.get(entity_id)
-        return (st.attributes.get("friendly_name") if st else None) or entity_id
+        """Anzeigename: Gerätename statt "Gerät Entität" (siehe util.display_name)."""
+        return display_name(self.hass, entity_id)
 
     # ------------------------------------------------------------------ Sensoren
 

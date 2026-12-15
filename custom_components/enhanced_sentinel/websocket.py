@@ -24,6 +24,7 @@ from .const import (
     ROLES,
 )
 from .controller import SentinelController
+from .util import display_name
 
 
 def _controller(hass: HomeAssistant) -> SentinelController | None:
@@ -41,8 +42,7 @@ def _need(hass: HomeAssistant, connection: Any, msg: dict) -> SentinelController
 
 
 def _friendly(hass: HomeAssistant, entity_id: str) -> str:
-    st = hass.states.get(entity_id)
-    return (st.attributes.get("friendly_name") if st else None) or entity_id
+    return display_name(hass, entity_id)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/disarm", vol.Required("code"): str})

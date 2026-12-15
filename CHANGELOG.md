@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fix: Sensornamen ohne Doppelung. Statt "Sensor Wohnungstür Tür" (Gerät + Entität) zeigen Panel, Push-Meldungen, Protokoll und Alarm-Ansage den Namen des Geräts ("Sensor Wohnungstür"). Hat die Entität einen eigenen, vom Nutzer vergebenen Namen oder kein Gerät, bleibt der bisherige Name.
+- Panel: Der Dropdown-Pfeil sitzt jetzt 16 px vom rechten Rand (eigener Pfeil statt Browser-Standard), rechts ist Innenabstand, damit der Text nicht darunterläuft.
+
 ## 0.7.0
 
 - Popup: Scharf schalten und Entschärfen sind jetzt ein runder, animierter Button (Schild-Symbol, Ø 148 px). Im Ruhezustand atmet der Kreis leicht und zwei Ringe wandern nach außen, beim Darüberfahren wird der Glow stärker, beim Tippen läuft eine Welle und das Symbol hüpft. Bei "Bewegung reduzieren" im System entfallen die Dauer-Animationen.
