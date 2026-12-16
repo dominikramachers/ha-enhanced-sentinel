@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Panel: In der Karte "Türen & Fenster" steht kein Status (zu/auf) mehr; sie zeigt Name, Art, Raum und den Balken.
+- Panel: In der Liste "Sensoren" stehen unter dem Namen jetzt Art und Raum, zum Beispiel "Tür · Flur". Der Status bleibt.
+
 ## 0.7.1
 
 - Push "Offen bei Abwesenheit": eine gesammelte Meldung statt einer je Sensor. Der Titel nennt die Art, zum Beispiel "Fenster noch geöffnet" oder "Einige Fenster & Türen sind noch geöffnet" (ab zwei offenen Sensoren). Der Text nennt die Räume: "Fenster im Schlafzimmer ist noch geöffnet." oder "Schlafzimmer, Bad und Küche.". Geht später noch etwas auf, kommt eine neue Gesamtmeldung; beim Schließen gibt es keine Meldung.
