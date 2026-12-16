@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.2
 
 - Panel: In der Karte "Türen & Fenster" steht kein Status (zu/auf) mehr; sie zeigt Name, Art, Raum und den Balken.
 - Panel: In der Liste "Sensoren" stehen unter dem Namen jetzt Art und Raum, zum Beispiel "Tür · Flur". Der Status bleibt.
