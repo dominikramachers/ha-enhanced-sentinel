@@ -64,6 +64,11 @@ NO_CODE_HINT = "Zuerst einen Authenticator-Eintrag oder eine feste PIN einrichte
 # So viele Öffnen/Schließen-Ereignisse bleiben für den Verlauf gespeichert.
 HISTORY_MAX = 1500
 
+# Öffnet sich ein Sensor innerhalb dieser Zeit nach dem Schließen erneut, gilt das
+# als ein einziges Öffnen (Prellen der Zigbee-Kontakte): Protokoll und Verlauf zeigen
+# dann keine Zwischenschritte.
+FLAP_SECONDS = 2
+
 
 def _default_role(device_class: str | None) -> str:
     """Fenster lösen standardmäßig sofort aus, alles andere mit Verzögerung."""
@@ -189,14 +194,25 @@ class SentinelController:
 
     # ------------------------------------------------------------------ Protokoll / Ereignisse
 
-    def _event(self, etype: str, text: str, entity_id: str | None = None, **extra: Any) -> None:
+    def _event(
+        self,
+        etype: str,
+        text: str,
+        entity_id: str | None = None,
+        *,
+        record: bool = True,
+        **extra: Any,
+    ) -> None:
+        """Ereignis feuern und ins Protokoll schreiben (record=False: nur feuern)."""
         entry = {"time": dt_util.now().isoformat(), "type": etype, "text": text}
         if entity_id:
             entry["entity_id"] = entity_id
         entry.update(extra)
-        self.log.append(entry)
+        if record:
+            self.log.append(entry)
         self.hass.bus.async_fire(EVENT_SENTINEL, entry)
-        self._save()
+        if record:
+            self._save()
 
     def _name(self, entity_id: str | None) -> str:
         """Anzeigename: Gerätename statt "Gerät Entität" (siehe util.display_name)."""
@@ -292,6 +308,28 @@ class SentinelController:
         override = self.sensors.get(entity_id, {}).get("delay")
         return int(override) if override is not None else self.settings[CONF_ENTRY_DELAY]
 
+    def _merge_reopen(self, entity_id: str, now: datetime) -> bool:
+        """Öffnet der Sensor kurz nach dem Schließen erneut, das Schließen streichen.
+
+        Der Sensor gilt dann als durchgehend offen: Das letzte "geschlossen" wird aus
+        Verlauf und Protokoll entfernt, das neue "geöffnet" nicht aufgenommen.
+        """
+        for item in reversed(self.history):
+            if item.get("e") != entity_id:
+                continue
+            if item.get("s") != "closed":
+                return False
+            when = dt_util.parse_datetime(item.get("t", ""))
+            if when is None or (now - when).total_seconds() > FLAP_SECONDS:
+                return False
+            self.history.remove(item)
+            for entry in reversed(self.log):
+                if entry.get("type") == "sensor_close" and entry.get("entity_id") == entity_id:
+                    self.log.remove(entry)
+                    break
+            return True
+        return False
+
     @callback
     def _sensor_opened(self, entity_id: str) -> None:
         cfg = self.sensors.get(entity_id)
@@ -299,11 +337,17 @@ class SentinelController:
             return
         role = cfg["role"]
         away = self.presence()["all_away"]
-        self.history.append({"t": dt_util.now().isoformat(), "e": entity_id, "s": "open"})
+        now = dt_util.now()
+        merged = self._merge_reopen(entity_id, now)
+        if not merged:
+            self.history.append({"t": now.isoformat(), "e": entity_id, "s": "open"})
+        # Das Ereignis wird immer gefeuert (Push, Automationen); bei Prellen steht es
+        # nur nicht noch einmal im Protokoll.
         self._event(
             "sensor_open",
             f"{self._label(entity_id)} wurde geöffnet",
             entity_id,
+            record=not merged,
             kind=sensor_kind(self._device_class(entity_id)),
             area=area_name(self.hass, entity_id),
             away=away,
@@ -358,7 +402,12 @@ class SentinelController:
         ok, why = self.can_arm()
         if not ok:
             if self.state == S_DISARMED:
-                self._event("arm_blocked", f"Scharfschalten nicht möglich ({reason}): {why}")
+                self._event(
+                    "arm_blocked",
+                    f"Scharfschalten nicht möglich ({reason}): {why}",
+                    reason=reason,
+                    why=why,
+                )
             return False
         self._cancel("grace")
         self.grace_deadline = None
