@@ -53,11 +53,14 @@ from .const import (
     TRIGGER_DURATION,
     TTS_REPEAT,
 )
-from .util import area_name, display_name, sensor_kind
+from .util import KINDS, area_name, display_name, sensor_kind
 
 _LOGGER = logging.getLogger(__name__)
 
 _NO_INFO = (STATE_UNKNOWN, STATE_UNAVAILABLE)
+
+# Marker: "Art nicht ändern" (None heißt "automatisch aus der Geräteklasse").
+_KEEP: Any = object()
 
 NO_CODE_HINT = "Zuerst einen Authenticator-Eintrag oder eine feste PIN einrichten"
 
@@ -87,6 +90,7 @@ class SentinelController:
         self.reason: str | None = None
         self.deadline: datetime | None = None        # arming / pending
         self.grace_deadline: datetime | None = None  # Karenzzeit läuft
+        # entity_id -> {"role", "delay", "kind" (optional: window|door|garage_door|opening)}
         self.sensors: dict[str, dict[str, Any]] = {}
         self.bypassed: set[str] = set()
         self.trigger_sensor: str | None = None
@@ -107,10 +111,13 @@ class SentinelController:
         data = await self._store.async_load() or {}
         for eid, cfg in (data.get("sensors") or {}).items():
             role = cfg.get("role")
-            self.sensors[eid] = {
+            sensor: dict[str, Any] = {
                 "role": role if role in ROLES else ROLE_ENTRY,
                 "delay": cfg.get("delay"),
             }
+            if cfg.get("kind") in KINDS:
+                sensor["kind"] = cfg["kind"]
+            self.sensors[eid] = sensor
         self.log.extend(data.get("log") or [])
         self.history.extend(data.get("history") or [])
         self._suppress_auto = bool(data.get("suppress_auto", False))
@@ -245,13 +252,27 @@ class SentinelController:
         self._notify()
 
     @callback
-    def set_sensor(self, entity_id: str, role: str, delay: int | None) -> None:
-        """Rolle und optionale Eingangsverzögerung eines Sensors setzen."""
+    def set_sensor(
+        self, entity_id: str, role: str, delay: int | None, kind: Any = _KEEP
+    ) -> None:
+        """Rolle, optionale Eingangsverzögerung und Art eines Sensors setzen.
+
+        kind: window, door, garage_door, opening; None = automatisch aus der Geräteklasse;
+        nicht angegeben = bisherige Einstellung behalten.
+        """
         if role not in ROLES:
             raise ValueError(f"Unbekannte Rolle: {role}")
-        self.sensors[entity_id] = {"role": role, "delay": delay}
+        if kind is not _KEEP and kind is not None and kind not in KINDS:
+            raise ValueError(f"Unbekannte Art: {kind}")
+        sensor: dict[str, Any] = {"role": role, "delay": delay}
+        if kind is _KEEP:
+            kind = self.sensors.get(entity_id, {}).get("kind")
+        if kind:
+            sensor["kind"] = kind
+        self.sensors[entity_id] = sensor
         self.bypassed.discard(entity_id)
         self._event("sensor_config", f"{self._name(entity_id)}: Rolle {role}", entity_id)
+        self._save()
         self._notify()
 
     def open_sensors(self) -> list[str]:
@@ -264,8 +285,16 @@ class SentinelController:
         ]
 
     def _device_class(self, entity_id: str) -> str | None:
+        """Wirksame Geräteklasse: die vom Nutzer eingestellte Art, sonst die der Entität."""
+        override = self.sensors.get(entity_id, {}).get("kind")
+        if override:
+            return override
         st = self.hass.states.get(entity_id)
         return st.attributes.get("device_class") if st else None
+
+    def kind_of(self, entity_id: str) -> str:
+        """Art des Sensors: window, door, garage_door oder opening."""
+        return sensor_kind(self._device_class(entity_id))
 
     def openings(self) -> list[dict[str, Any]]:
         """Alle überwachten Türen/Fenster mit Zustand, Raum und Art.
@@ -281,7 +310,7 @@ class SentinelController:
                 {
                     "entity_id": eid,
                     "name": self._name(eid),
-                    "kind": sensor_kind(self._device_class(eid)),
+                    "kind": self.kind_of(eid),
                     "area": area_name(self.hass, eid),
                     "open": st is not None and st.state == STATE_ON,
                     "available": st is not None and st.state != STATE_UNAVAILABLE,
@@ -348,7 +377,7 @@ class SentinelController:
             f"{self._label(entity_id)} wurde geöffnet",
             entity_id,
             record=not merged,
-            kind=sensor_kind(self._device_class(entity_id)),
+            kind=self.kind_of(entity_id),
             area=area_name(self.hass, entity_id),
             away=away,
             alarm_state=self.state,
@@ -374,7 +403,7 @@ class SentinelController:
             "sensor_close",
             f"{self._label(entity_id)} wurde geschlossen",
             entity_id,
-            kind=sensor_kind(self._device_class(entity_id)),
+            kind=self.kind_of(entity_id),
             area=area_name(self.hass, entity_id),
             alarm_state=self.state,
         )
