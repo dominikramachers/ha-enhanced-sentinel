@@ -43,6 +43,7 @@ TYPES: dict[str, tuple[str, bool]] = {
     "alarm_sensor_problem": ("Sensor-Problem", False),
     "alarm_scharf": ("Alarmanlage scharf", False),
     "alarm_unscharf": ("Alarmanlage unscharf", False),
+    "alarm_scharf_blockiert": ("Scharfschalten blockiert", False),
 }
 
 _METHODS = {"totp": "Authenticator", "pin": "PIN"}
@@ -80,6 +81,14 @@ def _disarm_message(text: str) -> str:
     if reason.startswith("Ankunft: "):
         return f"Entschärft durch Ankunft von {reason[len('Ankunft: '):]}"
     return f"Entschärft · {reason}" if reason else "Entschärft"
+
+
+def _arm_blocked_message(reason: str, why: str) -> str:
+    """"Automatisch (alle abwesend)" + Grund -> "Automatisch nicht scharf geschaltet: ..."."""
+    why = why.rstrip(".")
+    if reason.startswith("Automatisch"):
+        return f"Alle sind weg, die Anlage wurde aber nicht scharf geschaltet. {why}."
+    return f"Scharfschalten ({reason}) nicht möglich. {why}."
 
 
 def _prep(area: str) -> str:
@@ -238,6 +247,12 @@ class SentinelNotifier:
             self._send("alarm_scharf", "Alarmanlage scharf", _arm_message(text))
         elif etype == "disarmed":
             self._send("alarm_unscharf", "Alarmanlage unscharf", _disarm_message(text))
+        elif etype == "arm_blocked":
+            self._send(
+                "alarm_scharf_blockiert",
+                "Scharfschalten nicht möglich",
+                _arm_blocked_message(str(data.get("reason", "")), str(data.get("why", text))),
+            )
         elif etype == "code_locked":
             self._send("alarm_code_gesperrt", "Code-Eingabe gesperrt", text)
         elif etype == "grace":
