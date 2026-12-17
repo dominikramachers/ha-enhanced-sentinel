@@ -156,6 +156,7 @@
   const LOGCOL = { triggered: "r", code_locked: "r", pending: "a", code_failed: "a", arm_blocked: "a", arming: "a", armed: "g", disarmed: "g", code_added: "g", sensor_open: "a" };
   const RANGES = [[6, "Letzte 6 Stunden"], [24, "Letzte 24 Stunden"], [168, "Letzte 7 Tage"], [720, "Letzte 30 Tage"]];
   const KIND = { window: "Fenster", door: "Tür", garage_door: "Garagentor", opening: "Öffnung" };
+  const KINDSEL = [["auto", "Art: automatisch"], ["window", "Fenster"], ["door", "Tür"], ["garage_door", "Garagentor"], ["opening", "Öffnung"]];
   const fmtTime = (t) => { try { return new Date(t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch (e) { return t; } };
   const secText = (s) => (s % 60 === 0 && s >= 60 ? `${s / 60} min` : `${s} s`);
 
@@ -331,14 +332,17 @@ select{appearance:none;-webkit-appearance:none;padding-right:44px;background-ima
       ((this._h && this._h.openings) || []).forEach((o) => { info[o.entity_id] = o; });
       const rows = d.sensors.map((s) => {
         const o = info[s.entity_id];
-        const sub = o ? [KIND[o.kind] || "Öffnung", o.area].filter(Boolean).join(" · ") : "";
+        const kindName = KIND[s.kind] || (o && KIND[o.kind]) || "";
+        const sub = (o || s.kind) ? [kindName || "Öffnung", o && o.area].filter(Boolean).join(" · ") : "";
+        const ks = s.kind_set || "auto";
         return `<div class="row srow" data-e="${E(s.entity_id)}"><div class="grow"><div class="n">${E(s.name)}</div>${sub ? `<div class="tla">${E(sub)}</div>` : ""}<div class="id">${E(s.entity_id)}</div></div>`
         + `<span class="chip ${s.state === "on" ? "on" : ""}">${s.state === "on" ? "offen" : s.state === "off" ? "zu" : "nicht erreichbar"}</span>`
+        + `<select data-f="kind" title="Art des Sensors (automatisch = Geräteklasse aus Home Assistant)">${KINDSEL.map((k) => `<option value="${k[0]}"${k[0] === ks ? " selected" : ""}>${k[1]}</option>`).join("")}</select>`
         + `<select data-f="role">${ROLES.map((r) => `<option value="${r[0]}"${r[0] === s.role ? " selected" : ""}>${r[1]}</option>`).join("")}</select>`
         + `<input class="dl" data-f="delay" type="number" min="0" max="3600" placeholder="${d.settings.entry_delay} s" value="${s.delay == null ? "" : s.delay}" title="Eingangsverzögerung in Sekunden (leer = Standard)"${s.role === "entry" ? "" : " disabled"}></div>`;
       }).join("");
       const opts = d.candidates.map((b) => `<option value="${E(b.entity_id)}">${E(b.name)} (${E(b.entity_id)})</option>`).join("");
-      return `<div class="card"><div class="h">Sensoren</div><div class="sub">Türen, Fenster und Öffnungen werden automatisch erkannt. Die Verzögerung gilt nur für „Eingang“; leer lässt den Standard.</div>${rows || '<div class="mu">Noch keine Sensoren erkannt.</div>'}`
+      return `<div class="card"><div class="h">Sensoren</div><div class="sub">Türen, Fenster und Öffnungen werden automatisch erkannt. Die Art (Fenster, Tür …) stellst du hier ein, falls der Sensor sie nicht selbst meldet. Die Verzögerung gilt nur für „Eingang“; leer lässt den Standard.</div>${rows || '<div class="mu">Noch keine Sensoren erkannt.</div>'}`
         + `<div class="add"><select id="addsel" style="flex:1;min-width:200px"><option value="">Weiteren Sensor hinzufügen …</option>${opts}</select><button class="btn" data-a="add-sensor">Hinzufügen</button></div></div>`;
     }
 
@@ -378,9 +382,10 @@ select{appearance:none;-webkit-appearance:none;padding-right:44px;background-ima
       if (!row) return;
       const role = row.querySelector('[data-f="role"]').value;
       const dv = row.querySelector('[data-f="delay"]').value.trim();
+      const kv = row.querySelector('[data-f="kind"]').value;
       const delay = role === "entry" && dv !== "" ? Math.max(0, Math.min(3600, parseInt(dv, 10) || 0)) : null;
       this._msg = "";
-      await this._ws({ type: "enhanced_sentinel/set_sensor", entity_id: row.dataset.e, role, delay });
+      await this._ws({ type: "enhanced_sentinel/set_sensor", entity_id: row.dataset.e, role, delay, kind: kv === "auto" ? null : kv });
       this._load();
     }
 
