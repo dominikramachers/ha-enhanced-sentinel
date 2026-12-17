@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.3
 
 - Doppelereignisse: Öffnet sich ein Sensor innerhalb von 2 Sekunden nach dem Schließen erneut (Prellen der Zigbee-Kontakte), z. B. auf, zu, auf, zu, steht im Protokoll und in der Zeitleiste nur ein Öffnen und ein Schließen. Der Alarm und das Ereignis `enhanced_sentinel_event` bleiben unberührt.
 - Push "Scharfschalten blockiert" (neuer Typ `alarm_scharf_blockiert`): Es kommt, wenn das Scharfschalten nicht möglich ist, z. B. wenn noch kein Code eingerichtet ist. Beim automatischen Scharfschalten (alle abwesend) heißt es "Alle sind weg, die Anlage wurde aber nicht scharf geschaltet. ...". Das Ereignis `arm_blocked` trägt jetzt `reason` und `why`.
