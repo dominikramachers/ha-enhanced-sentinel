@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Art je Sensor: Im Panel unter "Sensoren" lässt sich für jeden Sensor die Art festlegen (Automatisch, Fenster, Tür, Garagentor, Öffnung). Zigbee2MQTT meldet jeden Kontaktsensor als Tür; mit der Einstellung muss die Geräteklasse nicht mehr in Home Assistant geändert werden. Die Art gilt für Push-Texte, Protokoll, Zeitleiste, `openings` und das Ereignis `enhanced_sentinel_event`. "Automatisch" nimmt wie bisher die Geräteklasse. Websocket `set_sensor` kennt dazu das optionale Feld `kind`; ohne Feld bleibt die Einstellung erhalten.
+- Anzeigenamen abgesichert: Heißt eine Entität nur wie die Geräteart ("Tür", "Fenster", "Contact" usw.) oder wiederholt sie den Gerätenamen, zeigt Sentinel den Gerätenamen, auch wenn der Name in Home Assistant eingetragen wurde. Doppelungen wie "Sensor Fenster Fenster" entstehen nicht mehr. Ein echter eigener Name (z. B. "Batterie") bleibt erhalten, damit mehrere Entitäten eines Geräts in der Kandidatenliste unterscheidbar sind.
+- Fix: Rolle und Verzögerung eines Sensors werden sofort gespeichert (vorher erst beim Beenden von Home Assistant).
+
 ## 0.7.3
 
 - Doppelereignisse: Öffnet sich ein Sensor innerhalb von 2 Sekunden nach dem Schließen erneut (Prellen der Zigbee-Kontakte), z. B. auf, zu, auf, zu, steht im Protokoll und in der Zeitleiste nur ein Öffnen und ein Schließen. Der Alarm und das Ereignis `enhanced_sentinel_event` bleiben unberührt.

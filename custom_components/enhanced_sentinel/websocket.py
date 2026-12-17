@@ -26,7 +26,7 @@ from .const import (
     ROLES,
 )
 from .controller import SentinelController
-from .util import display_name
+from .util import KINDS, display_name
 
 
 def _controller(hass: HomeAssistant) -> SentinelController | None:
@@ -113,6 +113,8 @@ async def ws_overview(hass: HomeAssistant, connection: Any, msg: dict) -> None:
                 "name": _friendly(hass, eid),
                 "role": cfg["role"],
                 "delay": cfg.get("delay"),
+                "kind": ctrl.kind_of(eid),
+                "kind_set": cfg.get("kind"),
                 "state": st.state if st else "unavailable",
             }
         )
@@ -150,6 +152,8 @@ async def ws_overview(hass: HomeAssistant, connection: Any, msg: dict) -> None:
         vol.Required("entity_id"): cv.entity_id,
         vol.Required("role"): vol.In(ROLES),
         vol.Optional("delay"): vol.Any(None, vol.All(int, vol.Range(min=0, max=MAX_DELAY))),
+        # Art: window, door, garage_door, opening; null = automatisch; weglassen = unverändert
+        vol.Optional("kind"): vol.Any(None, vol.In(KINDS)),
     }
 )
 @websocket_api.require_admin
@@ -157,7 +161,10 @@ async def ws_overview(hass: HomeAssistant, connection: Any, msg: dict) -> None:
 async def ws_set_sensor(hass: HomeAssistant, connection: Any, msg: dict) -> None:
     if (ctrl := _need(hass, connection, msg)) is None:
         return
-    ctrl.set_sensor(msg["entity_id"], msg["role"], msg.get("delay"))
+    if "kind" in msg:
+        ctrl.set_sensor(msg["entity_id"], msg["role"], msg.get("delay"), msg["kind"])
+    else:
+        ctrl.set_sensor(msg["entity_id"], msg["role"], msg.get("delay"))
     connection.send_result(msg["id"], {"ok": True})
 
 
