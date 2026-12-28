@@ -92,6 +92,7 @@ class SentinelController:
         self.grace_deadline: datetime | None = None  # Karenzzeit läuft
         # entity_id -> {"role", "delay", "kind" (optional: window|door|garage_door|opening)}
         self.sensors: dict[str, dict[str, Any]] = {}
+        # Beim Scharfschalten offene Sensoren: ohne Alarm, bis sie geschlossen wurden
         self.bypassed: set[str] = set()
         self.trigger_sensor: str | None = None
         self.log: deque[dict[str, Any]] = deque(maxlen=200)
@@ -126,6 +127,12 @@ class SentinelController:
             self.state = saved
             self.reason = data.get("reason")
             self.trigger_sensor = data.get("trigger_sensor")
+            # Überbrückung übersteht den Neustart; inzwischen geschlossene fallen heraus
+            self.bypassed = {
+                eid
+                for eid in data.get("bypassed") or []
+                if (st := self.hass.states.get(eid)) is None or st.state != STATE_OFF
+            }
         self._discover_sensors()
         self._prev_presence = self._source_states()
         self._unsub_events = self.hass.bus.async_listen(
@@ -154,6 +161,7 @@ class SentinelController:
             "state": self.state,
             "reason": self.reason,
             "trigger_sensor": self.trigger_sensor,
+            "bypassed": sorted(self.bypassed),
         }
 
     def _save(self) -> None:
@@ -457,17 +465,18 @@ class SentinelController:
 
     @callback
     def _set_armed(self, reason: str) -> None:
-        self.bypassed.clear()
+        # Schon offene Sensoren sind keine neue Öffnung: keine Vorwarnung, kein Alarm.
+        # Nach dem Schließen werden sie wieder normal überwacht.
+        self.bypassed = set(self.open_sensors())
         self.trigger_sensor = None
         self._set_state(S_ARMED, reason)
-        self._event("armed", f"Scharf ({reason})")
-        # Beim Scharfschalten schon offene Sensoren: Eingang -> pending, Sofort -> überbrückt
-        for eid in self.open_sensors():
-            role = self.sensors[eid]["role"]
-            if role == ROLE_INSTANT:
-                self.bypassed.add(eid)
-            elif role == ROLE_ENTRY:
-                self._sensor_opened(eid)
+        self._event("armed", f"Scharf ({reason})", away=self.presence()["all_away"])
+        for eid in sorted(self.bypassed):
+            self._event(
+                "bypass",
+                f"{self._label(eid)} war beim Scharfschalten offen, bis zum Schließen ohne Alarm",
+                eid,
+            )
         self._notify()
 
     @callback
@@ -480,7 +489,7 @@ class SentinelController:
         self._set_state(S_PENDING, f"Auslöser: {self._name(entity_id)}", delay)
         self._event(
             "pending",
-            f"Vorwarnung: {self._name(entity_id)} geöffnet, Alarm in {delay} s",
+            f"Vorwarnung: {self._label(entity_id)} geöffnet, Alarm in {delay} s",
             entity_id,
             delay=delay,
         )
@@ -496,7 +505,7 @@ class SentinelController:
         self._cancel("pending")
         self.trigger_sensor = entity_id
         self._set_state(S_TRIGGERED, f"Auslöser: {self._name(entity_id)}")
-        self._event("triggered", f"ALARM: {self._name(entity_id)}", entity_id)
+        self._event("triggered", f"ALARM: {self._label(entity_id)}", entity_id)
         self._start_outputs()
 
     @callback
@@ -637,10 +646,13 @@ class SentinelController:
                 return
             if new.state == STATE_ON and (old is None or old.state != STATE_ON):
                 self._sensor_opened(eid)
-            elif new.state != STATE_ON:
-                if new.state == STATE_OFF and old is not None and old.state == STATE_ON:
+            elif new.state == STATE_OFF:
+                if old is not None and old.state == STATE_ON:
                     self._sensor_closed(eid)
-                self.bypassed.discard(eid)
+                # Nur ein echtes "zu" hebt die Überbrückung auf, nicht "nicht erreichbar"
+                if eid in self.bypassed:
+                    self.bypassed.discard(eid)
+                    self._save()
             self._notify()
         elif old is None or old.state != new.state:
             self._presence_changed()
