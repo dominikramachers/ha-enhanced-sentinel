@@ -53,11 +53,14 @@ from .const import (
     TRIGGER_DURATION,
     TTS_REPEAT,
 )
-from .util import area_name, display_name, sensor_kind
+from .util import KINDS, area_name, display_name, sensor_kind
 
 _LOGGER = logging.getLogger(__name__)
 
 _NO_INFO = (STATE_UNKNOWN, STATE_UNAVAILABLE)
+
+# Marker: "Art nicht ändern" (None heißt "automatisch aus der Geräteklasse").
+_KEEP: Any = object()
 
 NO_CODE_HINT = "Zuerst einen Authenticator-Eintrag oder eine feste PIN einrichten"
 
@@ -87,7 +90,9 @@ class SentinelController:
         self.reason: str | None = None
         self.deadline: datetime | None = None        # arming / pending
         self.grace_deadline: datetime | None = None  # Karenzzeit läuft
+        # entity_id -> {"role", "delay", "kind" (optional: window|door|garage_door|opening)}
         self.sensors: dict[str, dict[str, Any]] = {}
+        # Beim Scharfschalten offene Sensoren: ohne Alarm, bis sie geschlossen wurden
         self.bypassed: set[str] = set()
         self.trigger_sensor: str | None = None
         self.log: deque[dict[str, Any]] = deque(maxlen=200)
@@ -107,10 +112,13 @@ class SentinelController:
         data = await self._store.async_load() or {}
         for eid, cfg in (data.get("sensors") or {}).items():
             role = cfg.get("role")
-            self.sensors[eid] = {
+            sensor: dict[str, Any] = {
                 "role": role if role in ROLES else ROLE_ENTRY,
                 "delay": cfg.get("delay"),
             }
+            if cfg.get("kind") in KINDS:
+                sensor["kind"] = cfg["kind"]
+            self.sensors[eid] = sensor
         self.log.extend(data.get("log") or [])
         self.history.extend(data.get("history") or [])
         self._suppress_auto = bool(data.get("suppress_auto", False))
@@ -119,6 +127,12 @@ class SentinelController:
             self.state = saved
             self.reason = data.get("reason")
             self.trigger_sensor = data.get("trigger_sensor")
+            # Überbrückung übersteht den Neustart; inzwischen geschlossene fallen heraus
+            self.bypassed = {
+                eid
+                for eid in data.get("bypassed") or []
+                if (st := self.hass.states.get(eid)) is None or st.state != STATE_OFF
+            }
         self._discover_sensors()
         self._prev_presence = self._source_states()
         self._unsub_events = self.hass.bus.async_listen(
@@ -147,6 +161,7 @@ class SentinelController:
             "state": self.state,
             "reason": self.reason,
             "trigger_sensor": self.trigger_sensor,
+            "bypassed": sorted(self.bypassed),
         }
 
     def _save(self) -> None:
@@ -245,13 +260,27 @@ class SentinelController:
         self._notify()
 
     @callback
-    def set_sensor(self, entity_id: str, role: str, delay: int | None) -> None:
-        """Rolle und optionale Eingangsverzögerung eines Sensors setzen."""
+    def set_sensor(
+        self, entity_id: str, role: str, delay: int | None, kind: Any = _KEEP
+    ) -> None:
+        """Rolle, optionale Eingangsverzögerung und Art eines Sensors setzen.
+
+        kind: window, door, garage_door, opening; None = automatisch aus der Geräteklasse;
+        nicht angegeben = bisherige Einstellung behalten.
+        """
         if role not in ROLES:
             raise ValueError(f"Unbekannte Rolle: {role}")
-        self.sensors[entity_id] = {"role": role, "delay": delay}
+        if kind is not _KEEP and kind is not None and kind not in KINDS:
+            raise ValueError(f"Unbekannte Art: {kind}")
+        sensor: dict[str, Any] = {"role": role, "delay": delay}
+        if kind is _KEEP:
+            kind = self.sensors.get(entity_id, {}).get("kind")
+        if kind:
+            sensor["kind"] = kind
+        self.sensors[entity_id] = sensor
         self.bypassed.discard(entity_id)
         self._event("sensor_config", f"{self._name(entity_id)}: Rolle {role}", entity_id)
+        self._save()
         self._notify()
 
     def open_sensors(self) -> list[str]:
@@ -264,8 +293,16 @@ class SentinelController:
         ]
 
     def _device_class(self, entity_id: str) -> str | None:
+        """Wirksame Geräteklasse: die vom Nutzer eingestellte Art, sonst die der Entität."""
+        override = self.sensors.get(entity_id, {}).get("kind")
+        if override:
+            return override
         st = self.hass.states.get(entity_id)
         return st.attributes.get("device_class") if st else None
+
+    def kind_of(self, entity_id: str) -> str:
+        """Art des Sensors: window, door, garage_door oder opening."""
+        return sensor_kind(self._device_class(entity_id))
 
     def openings(self) -> list[dict[str, Any]]:
         """Alle überwachten Türen/Fenster mit Zustand, Raum und Art.
@@ -281,7 +318,7 @@ class SentinelController:
                 {
                     "entity_id": eid,
                     "name": self._name(eid),
-                    "kind": sensor_kind(self._device_class(eid)),
+                    "kind": self.kind_of(eid),
                     "area": area_name(self.hass, eid),
                     "open": st is not None and st.state == STATE_ON,
                     "available": st is not None and st.state != STATE_UNAVAILABLE,
@@ -348,7 +385,7 @@ class SentinelController:
             f"{self._label(entity_id)} wurde geöffnet",
             entity_id,
             record=not merged,
-            kind=sensor_kind(self._device_class(entity_id)),
+            kind=self.kind_of(entity_id),
             area=area_name(self.hass, entity_id),
             away=away,
             alarm_state=self.state,
@@ -374,7 +411,7 @@ class SentinelController:
             "sensor_close",
             f"{self._label(entity_id)} wurde geschlossen",
             entity_id,
-            kind=sensor_kind(self._device_class(entity_id)),
+            kind=self.kind_of(entity_id),
             area=area_name(self.hass, entity_id),
             alarm_state=self.state,
         )
@@ -428,17 +465,18 @@ class SentinelController:
 
     @callback
     def _set_armed(self, reason: str) -> None:
-        self.bypassed.clear()
+        # Schon offene Sensoren sind keine neue Öffnung: keine Vorwarnung, kein Alarm.
+        # Nach dem Schließen werden sie wieder normal überwacht.
+        self.bypassed = set(self.open_sensors())
         self.trigger_sensor = None
         self._set_state(S_ARMED, reason)
-        self._event("armed", f"Scharf ({reason})")
-        # Beim Scharfschalten schon offene Sensoren: Eingang -> pending, Sofort -> überbrückt
-        for eid in self.open_sensors():
-            role = self.sensors[eid]["role"]
-            if role == ROLE_INSTANT:
-                self.bypassed.add(eid)
-            elif role == ROLE_ENTRY:
-                self._sensor_opened(eid)
+        self._event("armed", f"Scharf ({reason})", away=self.presence()["all_away"])
+        for eid in sorted(self.bypassed):
+            self._event(
+                "bypass",
+                f"{self._label(eid)} war beim Scharfschalten offen, bis zum Schließen ohne Alarm",
+                eid,
+            )
         self._notify()
 
     @callback
@@ -451,7 +489,7 @@ class SentinelController:
         self._set_state(S_PENDING, f"Auslöser: {self._name(entity_id)}", delay)
         self._event(
             "pending",
-            f"Vorwarnung: {self._name(entity_id)} geöffnet, Alarm in {delay} s",
+            f"Vorwarnung: {self._label(entity_id)} geöffnet, Alarm in {delay} s",
             entity_id,
             delay=delay,
         )
@@ -467,7 +505,7 @@ class SentinelController:
         self._cancel("pending")
         self.trigger_sensor = entity_id
         self._set_state(S_TRIGGERED, f"Auslöser: {self._name(entity_id)}")
-        self._event("triggered", f"ALARM: {self._name(entity_id)}", entity_id)
+        self._event("triggered", f"ALARM: {self._label(entity_id)}", entity_id)
         self._start_outputs()
 
     @callback
@@ -608,10 +646,13 @@ class SentinelController:
                 return
             if new.state == STATE_ON and (old is None or old.state != STATE_ON):
                 self._sensor_opened(eid)
-            elif new.state != STATE_ON:
-                if new.state == STATE_OFF and old is not None and old.state == STATE_ON:
+            elif new.state == STATE_OFF:
+                if old is not None and old.state == STATE_ON:
                     self._sensor_closed(eid)
-                self.bypassed.discard(eid)
+                # Nur ein echtes "zu" hebt die Überbrückung auf, nicht "nicht erreichbar"
+                if eid in self.bypassed:
+                    self.bypassed.discard(eid)
+                    self._save()
             self._notify()
         elif old is None or old.state != new.state:
             self._presence_changed()
