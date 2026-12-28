@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.4
 
 - Fix: War beim Scharfschalten schon ein Fenster oder eine Tür offen, startet keine Vorwarnung und kein Alarm mehr. Der Sensor wird bis zum Schließen übergangen und danach wieder normal überwacht; alle anderen Sensoren sind sofort scharf. Die Überbrückung übersteht Neustarts und kurze Ausfälle des Sensors.
 - Push bei Abwesenheit: Ist beim Scharfschalten etwas offen, kommt nur eine Meldung ("Fenster noch geöffnet" / "Fenster in der Küche ist noch geöffnet. Die Anlage ist trotzdem scharf.") statt "Alarmanlage scharf".
