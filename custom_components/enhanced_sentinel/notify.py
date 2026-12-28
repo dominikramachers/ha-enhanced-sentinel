@@ -14,7 +14,7 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.const import EVENT_STATE_CHANGED, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.const import EVENT_STATE_CHANGED, STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
@@ -27,9 +27,11 @@ from .const import (
     NOTIFY_SERVICE,
     PROBLEM_DELAY,
     ROLE_IGNORE,
+    S_ARMING,
     S_PENDING,
     S_TRIGGERED,
 )
+from .util import area_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -225,26 +227,49 @@ class SentinelNotifier:
 
     # ------------------------------------------------------------------ Ereignisse der Anlage
 
+    def _place(self, entity_id: str | None) -> str:
+        """"Fenster in der Küche"; ohne Raum oder bei anderer Art der Sensorname."""
+        if not entity_id:
+            return ""
+        kind = self.controller.kind_of(entity_id)
+        area = area_name(self.hass, entity_id)
+        if area and kind != "opening":
+            return f"{_KIND_WORD[kind]} {_prep(area)}"
+        return self.controller._name(entity_id)  # noqa: SLF001
+
     @callback
     def _on_event(self, event: Event) -> None:
         data = event.data
         etype = data.get("type")
         eid = data.get("entity_id")
-        name = self.controller._name(eid) if eid else ""  # noqa: SLF001
         text = str(data.get("text", ""))
 
         if etype == "triggered":
-            self._send("alarm_ausgeloest", "ALARM", f"{name or 'Ein Sensor'} hat den Alarm ausgelöst.")
+            self._send(
+                "alarm_ausgeloest",
+                "ALARM",
+                f"{self._place(eid) or 'Ein Sensor'} hat den Alarm ausgelöst.",
+            )
         elif etype == "pending":
             delay = data.get("delay")
             when = f" Alarm in {delay} s." if delay else ""
             self._send(
                 "alarm_vorwarnung",
                 "Vorwarnung",
-                f"{name} wurde geöffnet.{when} Code eingeben oder nach Hause kommen.",
+                f"{self._place(eid)} wurde geöffnet.{when} Code eingeben oder nach Hause kommen.",
             )
         elif etype == "armed":
-            self._send("alarm_scharf", "Alarmanlage scharf", _arm_message(text))
+            items = [o for o in self.controller.openings() if o["open"]]
+            if items and data.get("away"):
+                # Nur eine Meldung: was offen ist, statt zusätzlich "scharf"
+                self._cancel("open_summary")
+                self._open_sent.update(o["entity_id"] for o in items)
+                title, message = open_message(items)
+                self._send(
+                    "alarm_offen_abwesend", title, f"{message} Die Anlage ist trotzdem scharf."
+                )
+            else:
+                self._send("alarm_scharf", "Alarmanlage scharf", _arm_message(text))
         elif etype == "disarmed":
             self._send("alarm_unscharf", "Alarmanlage unscharf", _disarm_message(text))
         elif etype == "arm_blocked":
@@ -253,6 +278,9 @@ class SentinelNotifier:
                 "Scharfschalten nicht möglich",
                 _arm_blocked_message(str(data.get("reason", "")), str(data.get("why", text))),
             )
+            # Die zurückgehaltene Offen-Meldung nachholen
+            for sid in self.controller.open_sensors():
+                self._schedule_open(sid)
         elif etype == "code_locked":
             self._send("alarm_code_gesperrt", "Code-Eingabe gesperrt", text)
         elif etype == "grace":
@@ -282,6 +310,9 @@ class SentinelNotifier:
     def _open_due(self) -> None:
         if not self.controller.presence()["all_away"]:
             return
+        # Wird gleich scharf: dann kommt die Meldung beim Scharfschalten
+        if self.controller.grace_deadline is not None or self.controller.state == S_ARMING:
+            return
         # In pending/triggered meldet schon der Alarm selbst
         if self.controller.state in (S_PENDING, S_TRIGGERED):
             return
@@ -305,8 +336,9 @@ class SentinelNotifier:
 
         cfg = self.controller.sensors.get(eid)
         if cfg is not None and cfg.get("role") != ROLE_IGNORE:
-            if new.state != STATE_ON:
+            if new.state == STATE_OFF:
                 self._open_sent.discard(eid)
+            if new.state != STATE_ON:
                 if "open_summary" in self._timers and not self._unsent_open():
                     self._cancel("open_summary")
             if new.state == STATE_UNAVAILABLE:

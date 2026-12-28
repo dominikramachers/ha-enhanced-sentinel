@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix: War beim Scharfschalten schon ein Fenster oder eine Tür offen, startet keine Vorwarnung und kein Alarm mehr. Der Sensor wird bis zum Schließen übergangen und danach wieder normal überwacht; alle anderen Sensoren sind sofort scharf. Die Überbrückung übersteht Neustarts und kurze Ausfälle des Sensors.
+- Push bei Abwesenheit: Ist beim Scharfschalten etwas offen, kommt nur eine Meldung ("Fenster noch geöffnet" / "Fenster in der Küche ist noch geöffnet. Die Anlage ist trotzdem scharf.") statt "Alarmanlage scharf".
+- Vorwarnung und Alarm nennen Art und Raum, zum Beispiel "Fenster in der Küche wurde geöffnet".
 - Art je Sensor: Im Panel unter "Sensoren" lässt sich für jeden Sensor die Art festlegen (Automatisch, Fenster, Tür, Garagentor, Öffnung). Zigbee2MQTT meldet jeden Kontaktsensor als Tür; mit der Einstellung muss die Geräteklasse nicht mehr in Home Assistant geändert werden. Die Art gilt für Push-Texte, Protokoll, Zeitleiste, `openings` und das Ereignis `enhanced_sentinel_event`. "Automatisch" nimmt wie bisher die Geräteklasse. Websocket `set_sensor` kennt dazu das optionale Feld `kind`; ohne Feld bleibt die Einstellung erhalten.
 - Anzeigenamen abgesichert: Heißt eine Entität nur wie die Geräteart ("Tür", "Fenster", "Contact" usw.) oder wiederholt sie den Gerätenamen, zeigt Sentinel den Gerätenamen, auch wenn der Name in Home Assistant eingetragen wurde. Doppelungen wie "Sensor Fenster Fenster" entstehen nicht mehr. Ein echter eigener Name (z. B. "Batterie") bleibt erhalten, damit mehrere Entitäten eines Geräts in der Kandidatenliste unterscheidbar sind.
 - Fix: Rolle und Verzögerung eines Sensors werden sofort gespeichert (vorher erst beim Beenden von Home Assistant).
@@ -39,7 +42,7 @@
 
 ## 0.6.3
 
-- Popup im Kiosk-Format: feste Größe S (480 × 540 px, wie Licht, Heizmodus und Hausthür im Kiosk), Radius 26, dunkler Scrim mit Blur, Kopf mit Titel und Untertitel, kleiner Schließen-Button, Inhalt mittig und scrollbar. Ziffernblock, Anzeige und Buttons sind kompakter und passen in die Fläche. Der Statuspunkt im Popup entfällt (die Karte behält ihn).
+- Popup im Kiosk-Format: feste Größe S (480 × 540 px, wie Licht, Heizmodus und Haustür im Kiosk), Radius 26, dunkler Scrim mit Blur, Kopf mit Titel und Untertitel, kleiner Schließen-Button, Inhalt mittig und scrollbar. Ziffernblock, Anzeige und Buttons sind kompakter und passen in die Fläche. Der Statuspunkt im Popup entfällt (die Karte behält ihn).
 - Fix: Im Alarmzustand wurde der Statuspunkt im Popup zu einem breiten rosa Balken gedehnt (Klasse `t` kollidierte mit dem Textblock). Im Alarm sind jetzt Titel und Rand der Karte rot.
 - Push-Texte: keine doppelten Klammern mehr. Beispiele: "Entschärft von Dominik (iPhone 15) per Authenticator", "Scharf geschaltet · Automatisch, alle abwesend".
 
